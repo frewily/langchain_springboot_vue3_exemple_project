@@ -1,0 +1,30 @@
+package com.admin.mapper;
+
+import com.admin.entity.User;
+import org.apache.ibatis.annotations.*;
+import java.util.List;
+
+@Mapper
+public interface UserMapper {
+    
+    @Select("SELECT * FROM sys_user WHERE username = #{username}")
+    User findByUsername(String username);
+    
+    @Select("SELECT * FROM sys_user WHERE id = #{id}")
+    User findById(Long id);
+    
+    @Select("SELECT * FROM sys_user ORDER BY create_time DESC")
+    List<User> findAll();
+    
+    @Insert("INSERT INTO sys_user (username, password, nickname, email, phone, avatar, status) " +
+            "VALUES (#{username}, #{password}, #{nickname}, #{email}, #{phone}, #{avatar}, #{status})")
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    int insert(User user);
+    
+    @Update("UPDATE sys_user SET nickname = #{nickname}, email = #{email}, phone = #{phone}, " +
+            "avatar = #{avatar}, status = #{status} WHERE id = #{id}")
+    int update(User user);
+    
+    @Delete("DELETE FROM sys_user WHERE id = #{id}")
+    int deleteById(Long id);
+}
