@@ -2,6 +2,7 @@ package com.admin.entity;
 
 import lombok.Data;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class User {
@@ -15,4 +16,5 @@ public class User {
     private Integer status;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+    private List<String> roleNames;
 }

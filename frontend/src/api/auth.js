@@ -21,3 +21,11 @@ export function logout() {
     method: 'post'
   })
 }
+
+export function changePassword(data) {
+  return request({
+    url: '/auth/changePassword',
+    method: 'post',
+    data
+  })
+}

@@ -42,4 +42,15 @@ public class UserController {
         userService.deleteUser(id);
         return Result.success();
     }
+
+    @GetMapping("/{id}/roles")
+    public Result<List<Long>> getUserRoles(@PathVariable Long id) {
+        return Result.success(userService.getUserRoleIds(id));
+    }
+
+    @PostMapping("/{id}/roles")
+    public Result<Void> assignRoles(@PathVariable Long id, @RequestBody List<Long> roleIds) {
+        userService.assignRoles(id, roleIds);
+        return Result.success();
+    }
 }

@@ -43,6 +43,19 @@ public class AuthController {
         }
     }
 
+    @PostMapping("/changePassword")
+    public Result<Void> changePassword(@RequestBody java.util.Map<String, String> params) {
+        try {
+            String username = params.get("username");
+            String oldPassword = params.get("oldPassword");
+            String newPassword = params.get("newPassword");
+            userService.changePassword(username, oldPassword, newPassword);
+            return Result.success();
+        } catch (Exception e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
     @PostMapping("/logout")
     public Result<Void> logout() {
         return Result.success();

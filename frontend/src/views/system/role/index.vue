@@ -9,20 +9,19 @@
       </template>
 
       <!-- 角色表格 -->
-      <el-table :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="roleName" label="角色名称" width="150" />
-        <el-table-column prop="roleCode" label="角色编码" width="150" />
-        <el-table-column prop="description" label="描述" />
-        <el-table-column prop="status" label="状态" width="100">
+      <el-table :data="tableData" v-loading="loading" stripe border>
+        <el-table-column prop="id" label="ID" resizable />
+        <el-table-column prop="roleName" label="角色名称" resizable />
+        <el-table-column prop="description" label="描述" resizable />
+        <el-table-column prop="status" label="状态" resizable>
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'danger'">
               {{ row.status === 1 ? '启用' : '禁用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createTime" label="创建时间" width="180" />
-        <el-table-column label="操作" fixed="right" width="180">
+        <el-table-column prop="createTime" label="创建时间" resizable />
+        <el-table-column label="操作" fixed="right" resizable>
           <template #default="{ row }">
             <el-button type="primary" link :icon="Edit" @click="handleEdit(row)">编辑</el-button>
             <el-button type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
@@ -36,9 +35,6 @@
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="角色名称" prop="roleName">
           <el-input v-model="form.roleName" placeholder="请输入角色名称" />
-        </el-form-item>
-        <el-form-item label="角色编码" prop="roleCode">
-          <el-input v-model="form.roleCode" placeholder="请输入角色编码" />
         </el-form-item>
         <el-form-item label="描述" prop="description">
           <el-input v-model="form.description" type="textarea" placeholder="请输入描述" />
@@ -73,14 +69,12 @@ const formRef = ref()
 const form = reactive({
   id: null,
   roleName: '',
-  roleCode: '',
   description: '',
   status: 1
 })
 
 const rules = {
   roleName: [{ required: true, message: '请输入角色名称', trigger: 'blur' }],
-  roleCode: [{ required: true, message: '请输入角色编码', trigger: 'blur' }]
 }
 
 const fetchData = async () => {
@@ -97,7 +91,7 @@ const fetchData = async () => {
 
 const handleAdd = () => {
   dialogTitle.value = '新增角色'
-  Object.assign(form, { id: null, roleName: '', roleCode: '', description: '', status: 1 })
+  Object.assign(form, { id: null, roleName: '', description: '', status: 1 })
   dialogVisible.value = true
 }
 

@@ -29,3 +29,18 @@ export function deleteUser(id) {
     method: 'delete'
   })
 }
+
+export function getUserRoles(id) {
+  return request({
+    url: `/user/${id}/roles`,
+    method: 'get'
+  })
+}
+
+export function assignUserRoles(id, roleIds) {
+  return request({
+    url: `/user/${id}/roles`,
+    method: 'post',
+    data: roleIds
+  })
+}

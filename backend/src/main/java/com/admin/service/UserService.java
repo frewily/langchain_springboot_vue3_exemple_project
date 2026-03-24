@@ -3,10 +3,14 @@ package com.admin.service;
 import com.admin.dto.LoginRequest;
 import com.admin.dto.LoginResponse;
 import com.admin.entity.User;
+import com.admin.entity.Role;
+import com.admin.mapper.RoleMapper;
 import com.admin.mapper.UserMapper;
+import com.admin.mapper.UserRoleMapper;
 import com.admin.util.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -15,6 +19,8 @@ import java.util.List;
 public class UserService {
 
     private final UserMapper userMapper;
+    private final UserRoleMapper userRoleMapper;
+    private final RoleMapper roleMapper;
     private final JwtUtil jwtUtil;
 
     public LoginResponse login(LoginRequest request) {
@@ -23,8 +29,7 @@ public class UserService {
             throw new RuntimeException("用户不存在");
         }
         
-        // 简化密码验证 - 实际项目应使用BCrypt
-        if (!request.getPassword().equals("admin123") && !request.getPassword().equals("user123")) {
+        if (!request.getPassword().equals(user.getPassword())) {
             throw new RuntimeException("密码错误");
         }
         
@@ -56,7 +61,11 @@ public class UserService {
 
     public List<User> getAllUsers() {
         List<User> users = userMapper.findAll();
-        users.forEach(user -> user.setPassword(null));
+        users.forEach(user -> {
+            user.setPassword(null);
+            List<Role> roles = roleMapper.findByUserId(user.getId());
+            user.setRoleNames(roles.stream().map(Role::getRoleName).toList());
+        });
         return users;
     }
 
@@ -70,5 +79,30 @@ public class UserService {
 
     public int deleteUser(Long id) {
         return userMapper.deleteById(id);
+    }
+
+    public void changePassword(String username, String oldPassword, String newPassword) {
+        User user = userMapper.findByUsername(username);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        if (!oldPassword.equals(user.getPassword())) {
+            throw new RuntimeException("原密码错误");
+        }
+        userMapper.updatePassword(username, newPassword);
+    }
+
+    public List<Long> getUserRoleIds(Long userId) {
+        return userRoleMapper.findRoleIdsByUserId(userId);
+    }
+
+    @Transactional
+    public void assignRoles(Long userId, List<Long> roleIds) {
+        userRoleMapper.deleteByUserId(userId);
+        if (roleIds != null) {
+            for (Long roleId : roleIds) {
+                userRoleMapper.insert(userId, roleId);
+            }
+        }
     }
 }

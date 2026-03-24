@@ -2,6 +2,7 @@ package com.admin.mapper;
 
 import com.admin.entity.User;
 import org.apache.ibatis.annotations.*;
+import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 @Mapper
@@ -27,4 +28,7 @@ public interface UserMapper {
     
     @Delete("DELETE FROM sys_user WHERE id = #{id}")
     int deleteById(Long id);
+
+    @Update("UPDATE sys_user SET password = #{newPassword} WHERE username = #{username}")
+    int updatePassword(@Param("username") String username, @Param("newPassword") String newPassword);
 }

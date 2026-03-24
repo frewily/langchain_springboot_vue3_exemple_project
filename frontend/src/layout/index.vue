@@ -32,10 +32,6 @@
             <el-icon><UserFilled /></el-icon>
             <template #title>角色管理</template>
           </el-menu-item>
-          <el-menu-item index="/system/menu">
-            <el-icon><Menu /></el-icon>
-            <template #title>菜单管理</template>
-          </el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-aside>

@@ -39,10 +39,16 @@
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="角色" width="200">
+          <template #default="{ row }">
+            <el-tag v-for="name in (row.roleNames || [])" :key="name" size="small" style="margin-right: 4px;">{{ name }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="createTime" label="创建时间" width="180" />
-        <el-table-column label="操作" fixed="right" width="180">
+        <el-table-column label="操作" fixed="right" width="250">
           <template #default="{ row }">
             <el-button type="primary" link :icon="Edit" @click="handleEdit(row)">编辑</el-button>
+            <el-button type="warning" link :icon="UserFilled" @click="handleAssignRole(row)">分配角色</el-button>
             <el-button type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -87,13 +93,29 @@
         <el-button type="primary" @click="handleSubmit">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 分配角色对话框 -->
+    <el-dialog v-model="roleDialogVisible" title="分配角色" width="450px">
+      <div style="margin-bottom: 10px; color: #606266;">当前用户：<b>{{ currentUser.username }}</b></div>
+      <el-checkbox-group v-model="selectedRoleIds">
+        <el-checkbox v-for="role in roleList" :key="role.id" :label="role.id" style="display: block; margin-bottom: 8px;">
+          {{ role.roleName }}
+          <span style="color: #909399; font-size: 12px; margin-left: 8px;">{{ role.description }}</span>
+        </el-checkbox>
+      </el-checkbox-group>
+      <template #footer>
+        <el-button @click="roleDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="roleLoading" @click="handleSubmitRoles">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue'
-import { Plus, Search, Refresh, Edit, Delete } from '@element-plus/icons-vue'
-import { getUserList, createUser, updateUser, deleteUser } from '@/api/user'
+import { Plus, Search, Refresh, Edit, Delete, UserFilled } from '@element-plus/icons-vue'
+import { getUserList, createUser, updateUser, deleteUser, getUserRoles, assignUserRoles } from '@/api/user'
+import { getRoleList } from '@/api/role'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const loading = ref(false)
@@ -206,6 +228,42 @@ const handleSubmit = async () => {
       fetchData()
     }
   })
+}
+
+const roleDialogVisible = ref(false)
+const roleLoading = ref(false)
+const currentUser = reactive({ id: null, username: '' })
+const selectedRoleIds = ref([])
+const roleList = ref([])
+
+const handleAssignRole = async (row) => {
+  currentUser.id = row.id
+  currentUser.username = row.username
+  try {
+    const [rolesRes, userRolesRes] = await Promise.all([
+      getRoleList(),
+      getUserRoles(row.id)
+    ])
+    roleList.value = rolesRes.data || []
+    selectedRoleIds.value = userRolesRes.data || []
+    roleDialogVisible.value = true
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const handleSubmitRoles = async () => {
+  roleLoading.value = true
+  try {
+    await assignUserRoles(currentUser.id, selectedRoleIds.value)
+    ElMessage.success('角色分配成功')
+    roleDialogVisible.value = false
+    fetchData()
+  } catch (error) {
+    console.error(error)
+  } finally {
+    roleLoading.value = false
+  }
 }
 
 watch([pageNum, pageSize], () => {

@@ -1,12 +1,10 @@
 import { defineStore } from 'pinia'
 import { login as loginApi, getUserInfo, logout as logoutApi } from '@/api/auth'
-import { getMenuTree } from '@/api/menu'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
     token: localStorage.getItem('token') || '',
     userInfo: JSON.parse(localStorage.getItem('userInfo') || 'null'),
-    menus: []
   }),
 
   getters: {
@@ -30,12 +28,6 @@ export const useUserStore = defineStore('user', {
       return res
     },
 
-    async fetchMenus() {
-      const res = await getMenuTree()
-      this.menus = res.data
-      return res
-    },
-
     async logout() {
       try {
         await logoutApi()
@@ -44,7 +36,6 @@ export const useUserStore = defineStore('user', {
       }
       this.token = ''
       this.userInfo = null
-      this.menus = []
       localStorage.removeItem('token')
       localStorage.removeItem('userInfo')
     }
