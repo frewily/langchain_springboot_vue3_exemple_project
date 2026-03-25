@@ -1,5 +1,6 @@
 package com.admin.service;
 
+import com.admin.dto.RoleRequest;
 import com.admin.entity.Role;
 import com.admin.mapper.RoleMapper;
 import lombok.RequiredArgsConstructor;
@@ -25,11 +26,22 @@ public class RoleService {
         return roleMapper.findById(id);
     }
 
-    public int createRole(Role role) {
+    public int createRole(RoleRequest request) {
+        Role role = new Role();
+        role.setRoleName(request.getRoleName());
+        role.setRoleCode(request.getRoleCode());
+        role.setDescription(request.getDescription());
+        role.setStatus(request.getStatus());
         return roleMapper.insert(role);
     }
 
-    public int updateRole(Role role) {
+    public int updateRole(RoleRequest request) {
+        Role role = new Role();
+        role.setId(request.getId());
+        role.setRoleName(request.getRoleName());
+        role.setRoleCode(request.getRoleCode());
+        role.setDescription(request.getDescription());
+        role.setStatus(request.getStatus());
         return roleMapper.update(role);
     }
 

@@ -61,8 +61,9 @@ CREATE TABLE `sys_user`  (
 -- ----------------------------
 -- Records of sys_user
 -- ----------------------------
-INSERT INTO `sys_user` VALUES (1, 'admin', '123123', '超级管理员', 'admin@example.com', '13800138000', 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png', 1, '2026-03-24 16:13:09', '2026-03-24 16:14:02');
-INSERT INTO `sys_user` VALUES (2, 'user', 'user123', '普通用户', 'user@example.com', '13800138001', 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png', 1, '2026-03-24 16:13:09', '2026-03-24 16:13:09');
+-- 密码均为 BCrypt 加密，admin 密码: 123123，user 密码: user123
+INSERT INTO `sys_user` VALUES (1, 'admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iKTVKIUi', '超级管理员', 'admin@example.com', '13800138000', 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png', 1, '2026-03-24 16:13:09', '2026-03-24 16:14:02');
+INSERT INTO `sys_user` VALUES (2, 'user', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', '普通用户', 'user@example.com', '13800138001', 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png', 1, '2026-03-24 16:13:09', '2026-03-24 16:13:09');
 
 -- ----------------------------
 -- Table structure for sys_user_role

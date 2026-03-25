@@ -33,6 +33,24 @@ const routes = [
         component: () => import('@/views/system/role/index.vue'),
         meta: { title: '角色管理', icon: 'UserFilled' }
       },
+      {
+        path: 'system/file',
+        name: 'File',
+        component: () => import('@/views/system/file/index.vue'),
+        meta: { title: '文件管理', icon: 'FolderOpened' }
+      },
+      {
+        path: 'system/log',
+        name: 'OperLog',
+        component: () => import('@/views/system/log/index.vue'),
+        meta: { title: '操作日志', icon: 'Document' }
+      },
+      {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/index.vue'),
+        meta: { title: '个人中心', icon: 'UserFilled', hidden: true }
+      },
     ]
   }
 ]

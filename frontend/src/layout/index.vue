@@ -32,6 +32,14 @@
             <el-icon><UserFilled /></el-icon>
             <template #title>角色管理</template>
           </el-menu-item>
+          <el-menu-item index="/system/file">
+            <el-icon><FolderOpened /></el-icon>
+            <template #title>文件管理</template>
+          </el-menu-item>
+          <el-menu-item index="/system/log">
+            <el-icon><Document /></el-icon>
+            <template #title>操作日志</template>
+          </el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-aside>
@@ -60,7 +68,7 @@
             </div>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item>个人中心</el-dropdown-item>
+                <el-dropdown-item @click="router.push('/profile')">个人中心</el-dropdown-item>
                 <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>

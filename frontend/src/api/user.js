@@ -7,6 +7,14 @@ export function getUserList() {
   })
 }
 
+export function getUserPage(params) {
+  return request({
+    url: '/user/page',
+    method: 'get',
+    params
+  })
+}
+
 export function createUser(data) {
   return request({
     url: '/user',
@@ -42,5 +50,13 @@ export function assignUserRoles(id, roleIds) {
     url: `/user/${id}/roles`,
     method: 'post',
     data: roleIds
+  })
+}
+
+export function resetUserPassword(id, newPassword) {
+  return request({
+    url: `/user/${id}/resetPassword`,
+    method: 'put',
+    data: { newPassword }
   })
 }

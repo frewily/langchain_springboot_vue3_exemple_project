@@ -6,7 +6,7 @@ spring:
     name: admin-system
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/admin_system?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/tongyong_system?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
     password: root
 
@@ -20,6 +20,17 @@ mybatis:
 jwt:
   secret: YWRtaW5fc3lzdGVtX3NlY3JldF9rZXlfMjAyNF92ZXJ5X2xvbmdfYW5kX3NlY3VyZQ==
   expiration: 86400000
+
+spring.servlet.multipart:
+  max-file-size: 50MB
+  max-request-size: 100MB
+
+file:
+  storage-type: LOCAL
+  local-path: ./uploads
+  url-prefix: /uploads
+  max-size: 50
+  allowed-extensions: jpg,jpeg,png,gif,bmp,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,md,csv,zip,rar,7z,mp4,mp3
 
 logging:
   level:

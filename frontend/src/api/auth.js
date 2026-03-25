@@ -15,10 +15,26 @@ export function getUserInfo() {
   })
 }
 
+export function register(data) {
+  return request({
+    url: '/auth/register',
+    method: 'post',
+    data
+  })
+}
+
 export function logout() {
   return request({
     url: '/auth/logout',
     method: 'post'
+  })
+}
+
+export function updateProfile(data) {
+  return request({
+    url: '/auth/profile',
+    method: 'put',
+    data
   })
 }
 

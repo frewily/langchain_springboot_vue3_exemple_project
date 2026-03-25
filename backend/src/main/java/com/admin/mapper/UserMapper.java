@@ -3,6 +3,7 @@ package com.admin.mapper;
 import com.admin.entity.User;
 import org.apache.ibatis.annotations.*;
 import org.apache.ibatis.annotations.Param;
+
 import java.util.List;
 
 @Mapper
@@ -31,4 +32,27 @@ public interface UserMapper {
 
     @Update("UPDATE sys_user SET password = #{newPassword} WHERE username = #{username}")
     int updatePassword(@Param("username") String username, @Param("newPassword") String newPassword);
+
+    @Update("UPDATE sys_user SET nickname = #{nickname}, email = #{email}, phone = #{phone}, avatar = #{avatar} WHERE username = #{username}")
+    int updateProfile(User user);
+
+    @Select("<script>" +
+            "SELECT COUNT(*) FROM sys_user" +
+            "<where>" +
+            "  <if test='username != null and username != \"\"'> AND (username LIKE CONCAT('%',#{username},'%') OR nickname LIKE CONCAT('%',#{username},'%'))</if>" +
+            "  <if test='status != null'> AND status = #{status}</if>" +
+            "</where>" +
+            "</script>")
+    long countByCondition(@Param("username") String username, @Param("status") Integer status);
+
+    @Select("<script>" +
+            "SELECT * FROM sys_user" +
+            "<where>" +
+            "  <if test='username != null and username != \"\"'> AND (username LIKE CONCAT('%',#{username},'%') OR nickname LIKE CONCAT('%',#{username},'%'))</if>" +
+            "  <if test='status != null'> AND status = #{status}</if>" +
+            "</where>" +
+            " ORDER BY create_time DESC LIMIT #{offset}, #{limit}" +
+            "</script>")
+    List<User> findByPage(@Param("username") String username, @Param("status") Integer status,
+                          @Param("offset") int offset, @Param("limit") int limit);
 }

@@ -4,7 +4,10 @@
       <template #header>
         <div class="card-header">
           <span>用户管理</span>
-          <el-button type="primary" :icon="Plus" @click="handleAdd">新增用户</el-button>
+          <div>
+            <el-button type="success" :icon="Download" @click="handleExport">导出Excel</el-button>
+            <el-button type="primary" :icon="Plus" @click="handleAdd">新增用户</el-button>
+          </div>
         </div>
       </template>
 
@@ -45,10 +48,9 @@
           </template>
         </el-table-column>
         <el-table-column prop="createTime" label="创建时间" width="180" />
-        <el-table-column label="操作" fixed="right" width="250">
+        <el-table-column label="操作" fixed="right" width="160">
           <template #default="{ row }">
             <el-button type="primary" link :icon="Edit" @click="handleEdit(row)">编辑</el-button>
-            <el-button type="warning" link :icon="UserFilled" @click="handleAssignRole(row)">分配角色</el-button>
             <el-button type="danger" link :icon="Delete" @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -67,59 +69,84 @@
     </el-card>
 
     <!-- 新增/编辑对话框 -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px">
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="用户名" prop="username">
-          <el-input v-model="form.username" placeholder="请输入用户名" />
-        </el-form-item>
-        <el-form-item label="昵称" prop="nickname">
-          <el-input v-model="form.nickname" placeholder="请输入昵称" />
-        </el-form-item>
-        <el-form-item label="邮箱" prop="email">
-          <el-input v-model="form.email" placeholder="请输入邮箱" />
-        </el-form-item>
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="form.phone" placeholder="请输入手机号" />
-        </el-form-item>
-        <el-form-item label="状态" prop="status">
-          <el-radio-group v-model="form.status">
-            <el-radio :label="1">启用</el-radio>
-            <el-radio :label="0">禁用</el-radio>
-          </el-radio-group>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">确定</el-button>
-      </template>
-    </el-dialog>
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
+      <el-tabs v-model="editTab">
+        <!-- 基本信息 -->
+        <el-tab-pane label="基本信息" name="info">
+          <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
+            <el-form-item label="用户名" prop="username">
+              <el-input v-model="form.username" placeholder="请输入用户名" :disabled="!!form.id" />
+            </el-form-item>
+            <template v-if="!form.id">
+              <el-form-item label="密码" prop="password">
+                <el-input v-model="form.password" type="password" show-password placeholder="请输入密码" />
+              </el-form-item>
+            </template>
+            <el-form-item label="昵称" prop="nickname">
+              <el-input v-model="form.nickname" placeholder="请输入昵称" />
+            </el-form-item>
+            <el-form-item label="邮箱" prop="email">
+              <el-input v-model="form.email" placeholder="请输入邮箱" />
+            </el-form-item>
+            <el-form-item label="手机号" prop="phone">
+              <el-input v-model="form.phone" placeholder="请输入手机号" />
+            </el-form-item>
+            <el-form-item label="状态" prop="status">
+              <el-radio-group v-model="form.status">
+                <el-radio :label="1">启用</el-radio>
+                <el-radio :label="0">禁用</el-radio>
+              </el-radio-group>
+            </el-form-item>
+          </el-form>
+          <div style="text-align: right;">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="handleSubmit">保存</el-button>
+          </div>
+        </el-tab-pane>
 
-    <!-- 分配角色对话框 -->
-    <el-dialog v-model="roleDialogVisible" title="分配角色" width="450px">
-      <div style="margin-bottom: 10px; color: #606266;">当前用户：<b>{{ currentUser.username }}</b></div>
-      <el-checkbox-group v-model="selectedRoleIds">
-        <el-checkbox v-for="role in roleList" :key="role.id" :label="role.id" style="display: block; margin-bottom: 8px;">
-          {{ role.roleName }}
-          <span style="color: #909399; font-size: 12px; margin-left: 8px;">{{ role.description }}</span>
-        </el-checkbox>
-      </el-checkbox-group>
-      <template #footer>
-        <el-button @click="roleDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="roleLoading" @click="handleSubmitRoles">确定</el-button>
-      </template>
+        <!-- 修改密码（仅编辑时） -->
+        <el-tab-pane v-if="form.id" label="修改密码" name="password">
+          <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="100px">
+            <el-form-item label="新密码" prop="newPassword">
+              <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="请输入新密码" />
+            </el-form-item>
+            <el-form-item label="确认密码" prop="confirmPassword">
+              <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
+            </el-form-item>
+          </el-form>
+          <div style="text-align: right;">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="pwdLoading" @click="handleResetPassword">重置密码</el-button>
+          </div>
+        </el-tab-pane>
+
+        <!-- 分配角色（仅编辑时） -->
+        <el-tab-pane v-if="form.id" label="分配角色" name="role">
+          <el-checkbox-group v-model="selectedRoleIds">
+            <el-checkbox v-for="role in roleList" :key="role.id" :label="role.id" style="display: block; margin-bottom: 8px;">
+              {{ role.roleName }}
+              <span style="color: #909399; font-size: 12px; margin-left: 8px;">{{ role.description }}</span>
+            </el-checkbox>
+          </el-checkbox-group>
+          <div style="text-align: right; margin-top: 16px;">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="roleLoading" @click="handleSubmitRoles">保存角色</el-button>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue'
-import { Plus, Search, Refresh, Edit, Delete, UserFilled } from '@element-plus/icons-vue'
-import { getUserList, createUser, updateUser, deleteUser, getUserRoles, assignUserRoles } from '@/api/user'
+import { Plus, Search, Refresh, Edit, Delete, UserFilled, Download } from '@element-plus/icons-vue'
+import { getUserPage, createUser, updateUser, deleteUser, getUserRoles, assignUserRoles, resetUserPassword } from '@/api/user'
+import { useUserStore } from '@/stores/user'
 import { getRoleList } from '@/api/role'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const loading = ref(false)
-const allData = ref([])
 const tableData = ref([])
 const total = ref(0)
 const pageNum = ref(1)
@@ -133,9 +160,12 @@ const searchForm = reactive({
   status: ''
 })
 
+const editTab = ref('info')
+
 const form = reactive({
   id: null,
   username: '',
+  password: '',
   nickname: '',
   email: '',
   phone: '',
@@ -144,15 +174,23 @@ const form = reactive({
 
 const rules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }]
+  nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }, { min: 6, message: '密码至少6位', trigger: 'blur' }]
 }
 
 const fetchData = async () => {
   loading.value = true
   try {
-    const res = await getUserList()
-    allData.value = res.data || []
-    filterData()
+    const params = {
+      pageNum: pageNum.value,
+      pageSize: pageSize.value,
+      username: searchForm.username || undefined,
+      status: searchForm.status !== '' && searchForm.status !== null ? searchForm.status : undefined
+    }
+    const res = await getUserPage(params)
+    const page = res.data || {}
+    tableData.value = page.records || []
+    total.value = page.total || 0
   } catch (error) {
     console.error(error)
   } finally {
@@ -160,46 +198,40 @@ const fetchData = async () => {
   }
 }
 
-const filterData = () => {
-  let filtered = [...allData.value]
-  
-  if (searchForm.username) {
-    filtered = filtered.filter(item => 
-      item.username?.toLowerCase().includes(searchForm.username.toLowerCase()) ||
-      item.nickname?.toLowerCase().includes(searchForm.username.toLowerCase())
-    )
-  }
-  
-  if (searchForm.status !== '' && searchForm.status !== null) {
-    filtered = filtered.filter(item => item.status === searchForm.status)
-  }
-  
-  total.value = filtered.length
-  const start = (pageNum.value - 1) * pageSize.value
-  tableData.value = filtered.slice(start, start + pageSize.value)
-}
-
 const handleSearch = () => {
   pageNum.value = 1
-  filterData()
+  fetchData()
 }
 
 const handleReset = () => {
   searchForm.username = ''
   searchForm.status = ''
   pageNum.value = 1
-  filterData()
+  fetchData()
 }
 
 const handleAdd = () => {
   dialogTitle.value = '新增用户'
-  Object.assign(form, { id: null, username: '', nickname: '', email: '', phone: '', status: 1 })
+  editTab.value = 'info'
+  Object.assign(form, { id: null, username: '', password: '', nickname: '', email: '', phone: '', status: 1 })
   dialogVisible.value = true
 }
 
-const handleEdit = (row) => {
+const handleEdit = async (row) => {
   dialogTitle.value = '编辑用户'
-  Object.assign(form, row)
+  editTab.value = 'info'
+  Object.assign(form, { ...row, password: '' })
+  // 预加载角色数据
+  try {
+    const [rolesRes, userRolesRes] = await Promise.all([
+      getRoleList(),
+      getUserRoles(row.id)
+    ])
+    roleList.value = rolesRes.data || []
+    selectedRoleIds.value = userRolesRes.data || []
+  } catch (e) {
+    console.error(e)
+  }
   dialogVisible.value = true
 }
 
@@ -230,34 +262,16 @@ const handleSubmit = async () => {
   })
 }
 
-const roleDialogVisible = ref(false)
+// 分配角色
 const roleLoading = ref(false)
-const currentUser = reactive({ id: null, username: '' })
 const selectedRoleIds = ref([])
 const roleList = ref([])
-
-const handleAssignRole = async (row) => {
-  currentUser.id = row.id
-  currentUser.username = row.username
-  try {
-    const [rolesRes, userRolesRes] = await Promise.all([
-      getRoleList(),
-      getUserRoles(row.id)
-    ])
-    roleList.value = rolesRes.data || []
-    selectedRoleIds.value = userRolesRes.data || []
-    roleDialogVisible.value = true
-  } catch (error) {
-    console.error(error)
-  }
-}
 
 const handleSubmitRoles = async () => {
   roleLoading.value = true
   try {
-    await assignUserRoles(currentUser.id, selectedRoleIds.value)
+    await assignUserRoles(form.id, selectedRoleIds.value)
     ElMessage.success('角色分配成功')
-    roleDialogVisible.value = false
     fetchData()
   } catch (error) {
     console.error(error)
@@ -266,8 +280,67 @@ const handleSubmitRoles = async () => {
   }
 }
 
+// 修改密码
+const pwdLoading = ref(false)
+const pwdFormRef = ref()
+const pwdForm = reactive({ newPassword: '', confirmPassword: '' })
+const pwdRules = {
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, message: '密码至少6位', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    {
+      validator: (rule, value, callback) => {
+        if (value !== pwdForm.newPassword) {
+          callback(new Error('两次输入的密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur'
+    }
+  ]
+}
+
+const handleResetPassword = async () => {
+  if (!pwdFormRef.value) return
+  await pwdFormRef.value.validate(async (valid) => {
+    if (!valid) return
+    pwdLoading.value = true
+    try {
+      await resetUserPassword(form.id, pwdForm.newPassword)
+      ElMessage.success('密码重置成功')
+      pwdForm.newPassword = ''
+      pwdForm.confirmPassword = ''
+    } catch (error) {
+      console.error(error)
+    } finally {
+      pwdLoading.value = false
+    }
+  })
+}
+
+const handleExport = () => {
+  const userStore = useUserStore()
+  const link = document.createElement('a')
+  link.href = '/api/user/export'
+  // 通过 fetch 带 token 下载
+  fetch('/api/user/export', {
+    headers: { Authorization: `Bearer ${userStore.token}` }
+  }).then(res => res.blob()).then(blob => {
+    const url = URL.createObjectURL(blob)
+    link.href = url
+    link.download = '用户列表.xlsx'
+    link.click()
+    URL.revokeObjectURL(url)
+    ElMessage.success('导出成功')
+  })
+}
+
 watch([pageNum, pageSize], () => {
-  filterData()
+  fetchData()
 })
 
 onMounted(() => {
