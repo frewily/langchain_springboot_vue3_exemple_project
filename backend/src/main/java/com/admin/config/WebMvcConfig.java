@@ -30,7 +30,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         // 将 /uploads/** URL 映射到本地文件存储目录
-        String localPath = Paths.get(fileStorageProperties.getLocalPath()).toAbsolutePath().toUri().toString();
+        String localPath = Paths.get(fileStorageProperties.getLocalPath()).toAbsolutePath().normalize().toUri().toString();
+        if (!localPath.endsWith("/")) {
+            localPath += "/";
+        }
         registry.addResourceHandler(fileStorageProperties.getUrlPrefix() + "/**")
                 .addResourceLocations(localPath);
     }
