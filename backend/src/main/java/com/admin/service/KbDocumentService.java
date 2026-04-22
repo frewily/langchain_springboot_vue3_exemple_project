@@ -1,0 +1,239 @@
+package com.admin.service;
+
+import com.admin.dto.KbDocumentQueryRequest;
+import com.admin.dto.PageResult;
+import com.admin.entity.KbChunk;
+import com.admin.entity.KbDocument;
+import com.admin.exception.BusinessException;
+import com.admin.mapper.KbChunkMapper;
+import com.admin.mapper.KbDocumentMapper;
+import com.admin.mapper.KbDocumentVersionMapper;
+import com.admin.entity.KbDocumentVersion;
+import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.store.embedding.EmbeddingStore;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class KbDocumentService {
+
+    private final KbDocumentMapper documentMapper;
+    private final KbChunkMapper chunkMapper;
+    private final KbDocumentVersionMapper versionMapper;
+    private final EmbeddingModel embeddingModel;
+    private final EmbeddingStore<TextSegment> embeddingStore;
+
+    private static final int CHUNK_SIZE = 500;
+    private static final int CHUNK_OVERLAP = 50;
+
+    public List<KbDocument> getAll() {
+        return documentMapper.findAll();
+    }
+
+    public KbDocument getById(Long id) {
+        return documentMapper.findById(id);
+    }
+
+    public PageResult<KbDocument> getPage(KbDocumentQueryRequest query) {
+        long total = documentMapper.countByCondition(
+                query.getDocumentName(), query.getCategory(), query.getParseStatus());
+        List<KbDocument> records = documentMapper.findByPage(
+                query.getDocumentName(), query.getCategory(), query.getParseStatus(),
+                query.getOffset(), query.getPageSize());
+        return PageResult.of(records, total, query);
+    }
+
+    public KbDocument create(KbDocument document) {
+        document.setParseStatus("PENDING");
+        document.setEmbeddingStatus("PENDING");
+        document.setChunkCount(0);
+        document.setEnabled(true);
+        document.setVersion(1);
+        documentMapper.insert(document);
+        return document;
+    }
+
+    public KbDocument uploadAndParse(MultipartFile file, String category, String uploadedBy) {
+        String originalName = file.getOriginalFilename();
+
+        KbDocument doc = new KbDocument();
+        doc.setDocumentName(originalName);
+        doc.setSourceType("MANUAL");
+        doc.setCategory(category);
+        doc.setUploadedBy(uploadedBy);
+        doc.setParseStatus("PROCESSING");
+        doc.setEmbeddingStatus("PENDING");
+        doc.setChunkCount(0);
+        documentMapper.insert(doc);
+
+        parseAndIndex(doc.getId(), file);
+        return doc;
+    }
+
+    @Async
+    public void parseAndIndex(Long documentId, MultipartFile file) {
+        try {
+            String text = readFileText(file);
+            if (text.isBlank()) {
+                updateStatus(documentId, "FAILED", "PENDING", 0);
+                return;
+            }
+
+            List<String> chunks = splitText(text, CHUNK_SIZE, CHUNK_OVERLAP);
+            int index = 0;
+            for (String chunkText : chunks) {
+                KbChunk chunk = new KbChunk();
+                chunk.setDocumentId(documentId);
+                chunk.setChunkIndex(index++);
+                chunk.setChunkText(chunkText);
+                chunk.setCharCount(chunkText.length());
+                chunk.setVectorStatus("PENDING");
+                chunkMapper.insert(chunk);
+            }
+
+            updateStatus(documentId, "COMPLETED", "PROCESSING", chunks.size());
+
+            int vectorized = 0;
+            for (KbChunk chunk : chunkMapper.findByDocumentId(documentId)) {
+                try {
+                    TextSegment segment = TextSegment.from(chunk.getChunkText());
+                    Embedding embedding = embeddingModel.embed(segment).content();
+                    embeddingStore.add(embedding, segment);
+                    vectorized++;
+                } catch (Exception e) {
+                    log.warn("切片 {} 向量化失败: {}", chunk.getId(), e.getMessage());
+                }
+            }
+
+            updateStatus(documentId, "COMPLETED", "COMPLETED", chunks.size());
+            log.info("文档 {} 解析完成：{} 个切片，{} 个已向量化", documentId, chunks.size(), vectorized);
+
+        } catch (Exception e) {
+            log.error("文档 {} 解析失败: {}", documentId, e.getMessage());
+            updateStatus(documentId, "FAILED", "FAILED", 0);
+        }
+    }
+
+    private void updateStatus(Long documentId, String parseStatus, String embeddingStatus, int chunkCount) {
+        KbDocument existing = documentMapper.findById(documentId);
+        if (existing != null) {
+            existing.setParseStatus(parseStatus);
+            existing.setEmbeddingStatus(embeddingStatus);
+            existing.setChunkCount(chunkCount);
+            documentMapper.update(existing);
+        }
+    }
+
+    private String readFileText(MultipartFile file) {
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append("\n");
+            }
+            return sb.toString().trim();
+        } catch (Exception e) {
+            log.error("读取文件文本失败: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    private List<String> splitText(String text, int chunkSize, int overlap) {
+        List<String> chunks = new ArrayList<>();
+        if (text.length() <= chunkSize) {
+            chunks.add(text);
+            return chunks;
+        }
+        int start = 0;
+        while (start < text.length()) {
+            int end = Math.min(start + chunkSize, text.length());
+            chunks.add(text.substring(start, end));
+            start += chunkSize - overlap;
+        }
+        return chunks;
+    }
+
+    @Transactional
+    public int update(KbDocument document) {
+        KbDocument existing = documentMapper.findById(document.getId());
+        if (existing != null) {
+            createVersionSnapshot(existing);
+            documentMapper.incrementVersion(document.getId());
+        }
+        return documentMapper.update(document);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        KbDocument doc = documentMapper.findById(id);
+        if (doc == null) {
+            throw new BusinessException("文档不存在");
+        }
+        versionMapper.deleteByDocumentId(id);
+        chunkMapper.deleteByDocumentId(id);
+        documentMapper.deleteById(id);
+    }
+
+    public List<KbChunk> getChunks(Long documentId) {
+        return chunkMapper.findByDocumentId(documentId);
+    }
+
+    public void toggleEnabled(Long id, boolean enabled) {
+        documentMapper.updateEnabled(id, enabled);
+    }
+
+    public List<KbDocumentVersion> getVersions(Long documentId) {
+        return versionMapper.findByDocumentId(documentId);
+    }
+
+    @Transactional
+    public void rollbackVersion(Long documentId, int targetVersion) {
+        KbDocumentVersion ver = versionMapper.findByDocumentIdAndVersion(documentId, targetVersion);
+        if (ver == null) {
+            throw new BusinessException("版本不存在");
+        }
+        KbDocument current = documentMapper.findById(documentId);
+        if (current == null) {
+            throw new BusinessException("文档不存在");
+        }
+        createVersionSnapshot(current);
+        current.setDocumentName(ver.getDocumentName());
+        current.setCategory(ver.getCategory());
+        current.setTags(ver.getTags());
+        current.setSummary(ver.getSummary());
+        documentMapper.update(current);
+        documentMapper.incrementVersion(documentId);
+    }
+
+    private void createVersionSnapshot(KbDocument doc) {
+        KbDocumentVersion ver = new KbDocumentVersion();
+        ver.setDocumentId(doc.getId());
+        ver.setVersion(doc.getVersion() != null ? doc.getVersion() : 1);
+        ver.setDocumentName(doc.getDocumentName());
+        ver.setCategory(doc.getCategory());
+        ver.setTags(doc.getTags());
+        ver.setSummary(doc.getSummary());
+        StringBuilder contentSnapshot = new StringBuilder();
+        for (KbChunk chunk : chunkMapper.findByDocumentId(doc.getId())) {
+            contentSnapshot.append(chunk.getChunkText()).append("\n");
+        }
+        ver.setContentSnapshot(contentSnapshot.toString());
+        ver.setCreatedBy(doc.getUploadedBy());
+        versionMapper.insert(ver);
+    }
+}

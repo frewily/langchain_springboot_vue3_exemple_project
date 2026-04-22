@@ -14,6 +14,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     private final FileStorageProperties fileStorageProperties;
     private final JwtInterceptor jwtInterceptor;
+    private final RateLimitInterceptor rateLimitInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -25,6 +26,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/register",
                         "/api/file/download/**"
                 );
+        registry.addInterceptor(rateLimitInterceptor)
+                .addPathPatterns("/api/ai/chat/**");
     }
 
     @Override

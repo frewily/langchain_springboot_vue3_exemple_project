@@ -6,9 +6,9 @@ spring:
     name: admin-system
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/tongyong_system?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
-    password: root
+    url: jdbc:mysql://${env.DB_HOST}:${env.DB_PORT}/${env.DB_NAME}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${env.DB_USERNAME}
+    password: ${env.DB_PASSWORD}
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
@@ -18,7 +18,7 @@ mybatis:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 jwt:
-  secret: YWRtaW5fc3lzdGVtX3NlY3JldF9rZXlfMjAyNF92ZXJ5X2xvbmdfYW5kX3NlY3VyZQ==
+  secret: ${env.JWT_SECRET}
   expiration: 86400000
 
 spring.servlet.multipart:
@@ -31,6 +31,14 @@ file:
   url-prefix: /uploads
   max-size: 50
   allowed-extensions: jpg,jpeg,png,gif,bmp,webp,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,md,csv,zip,rar,7z,mp4,mp3
+
+ai:
+  model:
+    base-url: ${env.AI_BASE_URL}
+    api-key: ${env.AI_API_KEY}
+    model-name: ${env.AI_MODEL_NAME}
+    temperature: 0.7
+    max-tokens: 2048
 
 logging:
   level:

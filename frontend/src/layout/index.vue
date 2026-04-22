@@ -4,7 +4,7 @@
     <el-aside :width="appStore.sidebarCollapsed ? '64px' : '210px'" class="sidebar">
       <div class="logo-container">
         <img src="@/assets/logo.svg" alt="logo" class="logo" />
-        <span v-show="!appStore.sidebarCollapsed" class="title">Vue3 Admin</span>
+        <span v-show="!appStore.sidebarCollapsed" class="title">AI 知识工单平台</span>
       </div>
       <el-menu
         :default-active="activeMenu"
@@ -17,7 +17,49 @@
       >
         <el-menu-item index="/dashboard">
           <el-icon><HomeFilled /></el-icon>
-          <template #title>首页</template>
+          <template #title>工作台</template>
+        </el-menu-item>
+        <el-sub-menu index="/knowledge-group">
+          <template #title>
+            <el-icon><FolderOpened /></el-icon>
+            <span>知识库</span>
+          </template>
+          <el-menu-item index="/knowledge">
+            <el-icon><Document /></el-icon>
+            <template #title>文档管理</template>
+          </el-menu-item>
+          <el-menu-item index="/knowledge/category">
+            <el-icon><Collection /></el-icon>
+            <template #title>分类管理</template>
+          </el-menu-item>
+        </el-sub-menu>
+        <el-menu-item index="/ai/chat">
+          <el-icon><ChatDotRound /></el-icon>
+          <template #title>AI 问答</template>
+        </el-menu-item>
+        <el-menu-item index="/ai/prompt">
+          <el-icon><EditPen /></el-icon>
+          <template #title>Prompt 配置</template>
+        </el-menu-item>
+        <el-menu-item index="/ai/model">
+          <el-icon><Cpu /></el-icon>
+          <template #title>模型管理</template>
+        </el-menu-item>
+        <el-menu-item index="/ai/stats">
+          <el-icon><DataAnalysis /></el-icon>
+          <template #title>评测看板</template>
+        </el-menu-item>
+        <el-menu-item index="/ai/audit">
+          <el-icon><View /></el-icon>
+          <template #title>会话审计</template>
+        </el-menu-item>
+        <el-menu-item index="/ai/observability">
+          <el-icon><Monitor /></el-icon>
+          <template #title>可观测性</template>
+        </el-menu-item>
+        <el-menu-item index="/ticket">
+          <el-icon><Tickets /></el-icon>
+          <template #title>工单辅助</template>
         </el-menu-item>
         <el-sub-menu index="/system">
           <template #title>
@@ -40,6 +82,10 @@
             <el-icon><Document /></el-icon>
             <template #title>操作日志</template>
           </el-menu-item>
+          <el-menu-item index="/system/sensitive">
+            <el-icon><Warning /></el-icon>
+            <template #title>敏感词管理</template>
+          </el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-aside>
@@ -53,8 +99,8 @@
             <Expand v-else />
           </el-icon>
           <el-breadcrumb separator="/">
-            <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
-            <el-breadcrumb-item v-if="route.meta.title !== '首页'">
+            <el-breadcrumb-item :to="{ path: '/dashboard' }">工作台</el-breadcrumb-item>
+            <el-breadcrumb-item v-if="route.meta.title !== '工作台'">
               {{ route.meta.title }}
             </el-breadcrumb-item>
           </el-breadcrumb>
@@ -123,9 +169,12 @@ const handleLogout = () => {
   background-color: #304156;
   transition: width 0.3s;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 
   .logo-container {
     height: 50px;
+    min-height: 50px;
     display: flex;
     align-items: center;
     padding: 0 15px;
@@ -147,6 +196,20 @@ const handleLogout = () => {
 
   .el-menu {
     border-right: none;
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 3px;
+    }
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
   }
 }
 

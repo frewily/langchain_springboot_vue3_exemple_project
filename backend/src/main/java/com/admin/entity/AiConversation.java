@@ -1,0 +1,18 @@
+package com.admin.entity;
+
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Data
+public class AiConversation {
+    private Long id;
+    private String conversationNo;
+    private String title;
+    private String businessType;
+    private Long userId;
+    private String modelName;
+    private String status;
+    private LocalDateTime createTime;
+    private LocalDateTime updateTime;
+}

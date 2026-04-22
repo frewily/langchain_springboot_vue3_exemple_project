@@ -8,6 +8,8 @@ frontend/.env.*.local
 backend/target/
 backend/*.jar
 backend/*.log
+backend/.env
+backend/uploads/
 
 # IDE
 .idea/

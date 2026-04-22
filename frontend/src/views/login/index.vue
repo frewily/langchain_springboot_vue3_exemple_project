@@ -3,7 +3,7 @@
     <div class="login-box">
       <div class="login-header">
         <img src="@/assets/logo.svg" alt="logo" class="logo" />
-        <h1 class="title">Vue3 Element Admin</h1>
+        <h1 class="title">AI 知识工单平台</h1>
       </div>
 
       <!-- ===== 登录表单 ===== -->
