@@ -2,6 +2,12 @@
 
 基于 **LangChain4j + Spring Boot + Vue 3** 的企业级智能客服与知识管理系统，集成 RAG 检索增强生成、AI Agent 工具调用、工单智能辅助三大核心能力。
 
+
+![alt text](image.png)
+
+![alt text](image-1.png)
+
+![alt text](image-2.png)
 ## 核心亮点
 
 - **Agent 两阶段流式架构** — Phase 1 同步执行工具调用收集上下文，Phase 2 通过 SSE 逐 token 流式生成，解决 LLM 工具调用与流式输出不兼容的工程难题
