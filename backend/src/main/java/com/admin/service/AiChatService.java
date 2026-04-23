@@ -135,6 +135,20 @@ public class AiChatService {
 
         RetrievalResult rr = retrieveContext(filteredQ, traceId, conversationId);
 
+        if (isKnowledgeMiss(rr)) {
+            String aiAnswer = buildKnowledgeMissAnswer(filteredQ);
+            hotQuestionCache.put(filteredQ, aiAnswer);
+
+            AiMessage aiMsg = new AiMessage();
+            aiMsg.setConversationId(conversationId);
+            aiMsg.setRole("ASSISTANT");
+            aiMsg.setContent(aiAnswer);
+            aiMsg.setRetrievalScore(rr.topScore());
+            aiMsg.setRetrievalHitCount(rr.hitCount());
+            messageMapper.insert(aiMsg);
+            return aiAnswer;
+        }
+
         List<AiMessage> history = messageMapper.findByConversationId(conversationId);
         String historyText = history.stream()
                 .limit(10)
@@ -216,6 +230,26 @@ public class AiChatService {
         messageMapper.insert(userMsg);
 
         RetrievalResult rr = retrieveContext(filteredQ, traceId, conversationId, documentId);
+
+        if (isKnowledgeMiss(rr)) {
+            String answer = buildKnowledgeMissAnswer(filteredQ);
+            hotQuestionCache.put(cacheKey, answer);
+
+            AiMessage aiMsg = new AiMessage();
+            aiMsg.setConversationId(conversationId);
+            aiMsg.setRole("ASSISTANT");
+            aiMsg.setContent(answer);
+            aiMsg.setRetrievalScore(rr.topScore());
+            aiMsg.setRetrievalHitCount(rr.hitCount());
+            messageMapper.insert(aiMsg);
+
+            try {
+                emitter.send(SseEmitter.event().name("token").data(answer));
+                emitter.send(SseEmitter.event().name("done").data("[DONE]"));
+                emitter.complete();
+            } catch (Exception ignored) {}
+            return emitter;
+        }
 
         List<AiMessage> history = messageMapper.findByConversationId(conversationId);
         String historyText = history.stream()
@@ -337,6 +371,18 @@ public class AiChatService {
 
     record RetrievalResult(String context, double topScore, int hitCount) {}
 
+    private boolean isKnowledgeMiss(RetrievalResult rr) {
+        return rr == null || rr.hitCount() <= 0 || rr.context() == null || rr.context().isBlank();
+    }
+
+    private String buildKnowledgeMissAnswer(String question) {
+        return "当前知识库中未检索到与“" + question + "”直接相关的内容，无法基于现有资料给出准确答复。\n\n"
+                + "建议：\n"
+                + "1. 补充相关知识库文档后再提问\n"
+                + "2. 改问与当前系统内制度、流程、FAQ 更相关的问题\n"
+                + "3. 如果你愿意，我可以先帮你整理这个问题需要哪些资料";
+    }
+
     private String getPromptContent(String key, String fallback) {
         try {
             var config = promptConfigMapper.findByKey(key);
@@ -363,6 +409,10 @@ public class AiChatService {
         if (!context.isEmpty()) {
             String contextTpl = getPromptContent("CONTEXT_TEMPLATE", "【知识库参考内容】\n{context}");
             sb.append(contextTpl.replace("{context}", context)).append("\n\n");
+        } else {
+            String noHitPrompt = getPromptContent("NO_HIT_PROMPT",
+                    "如果知识库没有命中相关内容，请明确说明当前知识库未检索到相关内容，不要编造公司内部制度、流程、规则或数据。");
+            sb.append(noHitPrompt).append("\n\n");
         }
 
         if (!history.isEmpty()) {

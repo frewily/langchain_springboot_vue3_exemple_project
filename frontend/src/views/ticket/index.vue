@@ -35,7 +35,7 @@
       </el-form>
 
       <el-table :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="ticketNo" label="工单编号" width="180" />
         <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
         <el-table-column prop="customerName" label="客户" width="110" />

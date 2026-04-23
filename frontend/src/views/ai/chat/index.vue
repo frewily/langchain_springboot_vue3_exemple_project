@@ -63,8 +63,14 @@
                   <span class="role-name">{{ msg.role === 'USER' ? '我' : 'AI 助手' }}</span>
                 </div>
                 <div v-if="msg.role === 'USER'" class="message-content user-text">{{ msg.content }}</div>
+                <div v-else-if="msg.id === streamingMsgId && thinking" class="message-content ai-text thinking-bubble">
+                  <div class="thinking-dots">
+                    <span></span><span></span><span></span>
+                  </div>
+                  <span class="thinking-text">AI 正在思考中</span>
+                </div>
                 <div v-else class="message-content ai-text markdown-body" v-html="renderMarkdown(msg.content)"></div>
-                <span v-if="msg.role === 'ASSISTANT' && sending && msg.id === streamingMsgId" class="typing-cursor"></span>
+                <span v-if="msg.role === 'ASSISTANT' && sending && !thinking && msg.id === streamingMsgId" class="typing-cursor"></span>
                 <div v-if="msg.role === 'ASSISTANT' && msg.id && !sending" class="feedback-bar">
                   <button
                     class="feedback-btn"
@@ -132,7 +138,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { marked } from 'marked'
 import { getEnabledModels } from '@/api/modelConfig'
 import { getDocumentList } from '@/api/knowledge'
-import request from '@/api/request'
+import router from '@/router'
 
 marked.setOptions({ breaks: true, gfm: true })
 
@@ -148,6 +154,7 @@ const messageList = ref([])
 const inputText = ref('')
 const messageAreaRef = ref()
 const sending = ref(false)
+const thinking = ref(false)
 const streamingMsgId = ref(null)
 const modelList = ref([])
 const selectedModelKey = ref('')
@@ -227,6 +234,9 @@ const handleSend = async () => {
   }
   messageList.value.push(aiReply)
   streamingMsgId.value = aiReplyId
+  thinking.value = true
+  await nextTick()
+  scrollToBottom()
 
   try {
     const authToken = localStorage.getItem('token')
@@ -241,6 +251,21 @@ const handleSend = async () => {
         question: text
       })
     })
+
+    if (!response.ok) {
+      let errorMessage = '请求失败'
+      try {
+        const errorData = await response.json()
+        errorMessage = errorData.message || errorMessage
+      } catch (e) {
+        if (response.status === 401) {
+          errorMessage = '登录已过期，请重新登录'
+        }
+      }
+      const error = new Error(errorMessage)
+      error.status = response.status
+      throw error
+    }
 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
@@ -271,6 +296,7 @@ const handleSend = async () => {
         let tokenText = dataLines.join('\n')
         try { tokenText = JSON.parse(tokenText) } catch (e) { /* use raw */ }
 
+        if (thinking.value) thinking.value = false
         const idx = messageList.value.findIndex(m => m.id === aiReply.id)
         if (idx !== -1) {
           messageList.value[idx].content += tokenText
@@ -281,12 +307,22 @@ const handleSend = async () => {
       scrollToBottom()
     }
   } catch (e) {
+    if (e.status === 401) {
+      await userStore.logout()
+      ElMessage.error(e.message || '登录已过期，请重新登录')
+      router.push('/login')
+    }
     const idx = messageList.value.findIndex(m => m.id === aiReply.id)
     if (idx !== -1 && !messageList.value[idx].content) {
-      messageList.value[idx].content = 'AI 调用失败：' + (e.message || '请检查后端服务和 API Key 配置')
+      if (e.status === 401) {
+        messageList.value.splice(idx, 1)
+      } else {
+        messageList.value[idx].content = 'AI 调用失败：' + (e.message || '请检查后端服务和 API Key 配置')
+      }
     }
   } finally {
     sending.value = false
+    thinking.value = false
     streamingMsgId.value = null
   }
 
@@ -341,20 +377,23 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .chat-container {
-  height: calc(100vh - 120px);
+  height: calc(100vh - 50px);
+  margin: -20px;
+  padding: 0;
 
   .chat-layout {
     height: 100%;
     display: flex;
-    gap: 16px;
+    gap: 0;
   }
 
   .session-panel {
     width: 260px;
     min-width: 260px;
     background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    border-radius: 0;
+    box-shadow: none;
+    border-right: 1px solid #f0f0f0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -435,8 +474,8 @@ onMounted(() => {
   .chat-panel {
     flex: 1;
     background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    border-radius: 0;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -641,6 +680,43 @@ onMounted(() => {
       }
     }
   }
+}
+
+.thinking-bubble {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 4px 16px 16px 16px;
+  padding: 14px 18px;
+
+  .thinking-dots {
+    display: flex;
+    gap: 4px;
+
+    span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #409eff;
+      animation: thinking-bounce 1.4s infinite ease-in-out;
+
+      &:nth-child(1) { animation-delay: 0s; }
+      &:nth-child(2) { animation-delay: 0.2s; }
+      &:nth-child(3) { animation-delay: 0.4s; }
+    }
+  }
+
+  .thinking-text {
+    font-size: 13px;
+    color: #909399;
+  }
+}
+
+@keyframes thinking-bounce {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
 }
 
 .typing-cursor {

@@ -56,7 +56,7 @@
       </template>
 
       <el-table :data="serverFiles" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
+        <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="originalName" label="文件名" min-width="200" show-overflow-tooltip />
         <el-table-column prop="fileExt" label="类型" width="80" />
         <el-table-column label="大小" width="120">

@@ -10,7 +10,7 @@
 
       <!-- 角色表格 -->
       <el-table :data="tableData" v-loading="loading" stripe border>
-        <el-table-column prop="id" label="ID" resizable />
+        <el-table-column type="index" label="序号" width="70" align="center" resizable />
         <el-table-column prop="roleName" label="角色名称" resizable />
         <el-table-column prop="description" label="描述" resizable />
         <el-table-column prop="status" label="状态" resizable>

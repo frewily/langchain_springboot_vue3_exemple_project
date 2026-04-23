@@ -20,7 +20,7 @@
     <el-card style="margin-top:12px">
       <template #header><span>会话审计</span></template>
       <el-table :data="conversations" v-loading="loading" stripe @row-click="handleRowClick" style="cursor:pointer">
-        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="conversationNo" label="会话编号" width="180" show-overflow-tooltip />
         <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
         <el-table-column prop="userId" label="用户ID" width="80" align="center" />

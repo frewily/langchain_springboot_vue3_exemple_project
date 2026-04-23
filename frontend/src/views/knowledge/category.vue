@@ -9,7 +9,7 @@
       </template>
 
       <el-table :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="name" label="分类名称" width="180" />
         <el-table-column prop="description" label="描述" min-width="250" />
         <el-table-column prop="sortOrder" label="排序" width="80" align="center" />

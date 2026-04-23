@@ -18,6 +18,10 @@ services:
       AI_BASE_URL: ${AI_BASE_URL}
       AI_API_KEY: ${AI_API_KEY}
       AI_MODEL_NAME: ${AI_MODEL_NAME}
+      EMBEDDING_TYPE: ${EMBEDDING_TYPE:-local}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL_NAME: ${EMBEDDING_MODEL_NAME:-text-embedding-v1}
     volumes:
       - ./backend/uploads:/app/uploads
     networks:

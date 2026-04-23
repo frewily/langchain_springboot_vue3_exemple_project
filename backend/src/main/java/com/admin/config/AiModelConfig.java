@@ -6,15 +6,18 @@ import dev.langchain4j.model.chat.StreamingChatLanguageModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.embedding.onnx.allminilml6v2.AllMiniLmL6V2EmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
+import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 
+@Slf4j
 @Configuration
 public class AiModelConfig {
 
@@ -32,6 +35,18 @@ public class AiModelConfig {
 
     @Value("${ai.model.max-tokens}")
     private Integer maxTokens;
+
+    @Value("${ai.embedding.type:local}")
+    private String embeddingType;
+
+    @Value("${ai.embedding.base-url:}")
+    private String embeddingBaseUrl;
+
+    @Value("${ai.embedding.api-key:}")
+    private String embeddingApiKey;
+
+    @Value("${ai.embedding.model-name:text-embedding-v1}")
+    private String embeddingModelName;
 
     @Bean
     public ChatLanguageModel chatLanguageModel() {
@@ -58,6 +73,18 @@ public class AiModelConfig {
 
     @Bean
     public EmbeddingModel embeddingModel() {
+        if ("api".equalsIgnoreCase(embeddingType)) {
+            String actualBaseUrl = (embeddingBaseUrl == null || embeddingBaseUrl.isBlank()) ? baseUrl : embeddingBaseUrl;
+            String actualApiKey = (embeddingApiKey == null || embeddingApiKey.isBlank()) ? apiKey : embeddingApiKey;
+            log.info("使用远程 Embedding 模型: {} ({})", embeddingModelName, actualBaseUrl);
+            return OpenAiEmbeddingModel.builder()
+                    .baseUrl(actualBaseUrl)
+                    .apiKey(actualApiKey)
+                    .modelName(embeddingModelName)
+                    .timeout(Duration.ofSeconds(60))
+                    .build();
+        }
+        log.info("使用本地 Embedding 模型: AllMiniLmL6V2");
         return new AllMiniLmL6V2EmbeddingModel();
     }
 

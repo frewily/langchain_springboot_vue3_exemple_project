@@ -86,6 +86,25 @@ public class KbDocumentService {
         return doc;
     }
 
+    @Transactional
+    public KbDocument reuploadAndParse(Long id, MultipartFile file, String category) {
+        KbDocument existing = documentMapper.findById(id);
+        if (existing == null) {
+            throw new BusinessException("文档不存在");
+        }
+        createVersionSnapshot(existing);
+        chunkMapper.deleteByDocumentId(id);
+        existing.setDocumentName(file.getOriginalFilename());
+        if (category != null) existing.setCategory(category);
+        existing.setParseStatus("PROCESSING");
+        existing.setEmbeddingStatus("PENDING");
+        existing.setChunkCount(0);
+        existing.setVersion(existing.getVersion() != null ? existing.getVersion() + 1 : 1);
+        documentMapper.update(existing);
+        parseAndIndex(id, file);
+        return existing;
+    }
+
     @Async
     public void parseAndIndex(Long documentId, MultipartFile file) {
         try {
@@ -122,6 +141,12 @@ public class KbDocumentService {
             }
 
             updateStatus(documentId, "COMPLETED", "COMPLETED", chunks.size());
+            if (versionMapper.findByDocumentId(documentId).isEmpty()) {
+                KbDocument parsed = documentMapper.findById(documentId);
+                if (parsed != null) {
+                    createVersionSnapshot(parsed);
+                }
+            }
             log.info("文档 {} 解析完成：{} 个切片，{} 个已向量化", documentId, chunks.size(), vectorized);
 
         } catch (Exception e) {
@@ -173,11 +198,16 @@ public class KbDocumentService {
     @Transactional
     public int update(KbDocument document) {
         KbDocument existing = documentMapper.findById(document.getId());
-        if (existing != null) {
-            createVersionSnapshot(existing);
-            documentMapper.incrementVersion(document.getId());
+        if (existing == null) {
+            throw new BusinessException("文档不存在");
         }
-        return documentMapper.update(document);
+        createVersionSnapshot(existing);
+        documentMapper.incrementVersion(document.getId());
+        if (document.getDocumentName() != null) existing.setDocumentName(document.getDocumentName());
+        if (document.getCategory() != null) existing.setCategory(document.getCategory());
+        if (document.getTags() != null) existing.setTags(document.getTags());
+        if (document.getSummary() != null) existing.setSummary(document.getSummary());
+        return documentMapper.update(existing);
     }
 
     @Transactional
@@ -201,6 +231,14 @@ public class KbDocumentService {
 
     public List<KbDocumentVersion> getVersions(Long documentId) {
         return versionMapper.findByDocumentId(documentId);
+    }
+
+    public KbDocumentVersion getVersion(Long documentId, int version) {
+        KbDocumentVersion ver = versionMapper.findByDocumentIdAndVersion(documentId, version);
+        if (ver == null) {
+            throw new BusinessException("版本不存在");
+        }
+        return ver;
     }
 
     @Transactional

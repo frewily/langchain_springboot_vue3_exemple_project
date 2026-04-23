@@ -35,7 +35,7 @@
       </el-form>
 
       <el-table :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="documentName" label="文档名称" min-width="180" show-overflow-tooltip />
         <el-table-column prop="category" label="分类" width="120" />
         <el-table-column prop="sourceType" label="来源" width="100" />
@@ -124,11 +124,18 @@
             <el-option label="爬虫采集" value="CRAWL" />
           </el-select>
         </el-form-item>
-        <el-form-item label="标签">
-          <el-input v-model="form.tags" placeholder="多个标签用逗号分隔" />
-        </el-form-item>
-        <el-form-item label="摘要">
-          <el-input v-model="form.summary" type="textarea" :rows="3" placeholder="文档摘要" />
+        <el-form-item v-if="form.id" label="替换文件">
+          <el-upload
+            ref="editUploadRef"
+            :auto-upload="false"
+            :limit="1"
+            :on-change="handleEditFileChange"
+            :on-remove="() => editFile = null"
+            accept=".txt,.md,.csv,.json,.pdf,.doc,.docx"
+          >
+            <el-button type="primary" link><el-icon><Upload /></el-icon> 选择新文件（可选）</el-button>
+          </el-upload>
+          <div style="color:#909399;font-size:12px;margin-top:4px">选择文件后将重新解析文档内容并更新知识库索引</div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -137,18 +144,26 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="versionVisible" title="版本历史" width="700px" destroy-on-close>
+    <el-dialog v-model="versionVisible" title="版本历史" width="750px" destroy-on-close>
       <el-table :data="versionList" v-loading="versionLoading" stripe>
         <el-table-column prop="version" label="版本" width="70" align="center" />
         <el-table-column prop="documentName" label="文档名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="category" label="分类" width="100" />
         <el-table-column prop="createTime" label="快照时间" width="170" />
-        <el-table-column label="操作" width="100" align="center">
+        <el-table-column label="操作" width="200" align="center">
           <template #default="{ row }">
+            <el-button type="primary" link @click="handlePreviewVersion(row)">查看</el-button>
+            <el-button type="success" link @click="handleDownloadVersion(row)">下载</el-button>
             <el-button type="warning" link @click="handleRollback(row)">回滚</el-button>
           </template>
         </el-table-column>
       </el-table>
+    </el-dialog>
+
+    <el-dialog v-model="previewVisible" :title="previewTitle" width="700px" destroy-on-close>
+      <div style="max-height:500px;overflow-y:auto;padding:12px;background:#f5f7fa;border-radius:6px;">
+        <pre style="white-space:pre-wrap;word-break:break-all;font-size:14px;line-height:1.8;margin:0;">{{ previewContent }}</pre>
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -156,9 +171,12 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue'
 import { Plus, Search, Refresh, Edit, Delete, Upload } from '@element-plus/icons-vue'
-import { getDocumentPage, createDocument, updateDocument, deleteDocument, uploadDocument, toggleDocumentEnabled, getDocumentVersions, rollbackDocumentVersion } from '@/api/knowledge'
+import { getDocumentPage, createDocument, updateDocument, deleteDocument, uploadDocument, reuploadDocument, toggleDocumentEnabled, getDocumentVersions, rollbackDocumentVersion, getVersionContent, getDocumentContent } from '@/api/knowledge'
 import { getCategoryList } from '@/api/kbCategory'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
 
 const loading = ref(false)
 const tableData = ref([])
@@ -173,11 +191,16 @@ const uploading = ref(false)
 const uploadCategory = ref('')
 const uploadFile = ref(null)
 const uploadRef = ref()
+const editUploadRef = ref()
+const editFile = ref(null)
 const categoryList = ref([])
 const versionVisible = ref(false)
 const versionLoading = ref(false)
 const versionList = ref([])
 const versionDocId = ref(null)
+const previewVisible = ref(false)
+const previewTitle = ref('')
+const previewContent = ref('')
 
 const searchForm = reactive({
   documentName: '',
@@ -189,9 +212,7 @@ const form = reactive({
   id: null,
   documentName: '',
   category: '',
-  sourceType: 'MANUAL',
-  tags: '',
-  summary: ''
+  sourceType: 'MANUAL'
 })
 
 const rules = {
@@ -244,7 +265,7 @@ const handleReset = () => {
 
 const handleAdd = () => {
   dialogTitle.value = '新增文档'
-  Object.assign(form, { id: null, documentName: '', category: '', sourceType: 'MANUAL', tags: '', summary: '' })
+  Object.assign(form, { id: null, documentName: '', category: '', sourceType: 'MANUAL' })
   dialogVisible.value = true
 }
 
@@ -254,11 +275,14 @@ const handleEdit = (row) => {
     id: row.id,
     documentName: row.documentName,
     category: row.category,
-    sourceType: row.sourceType,
-    tags: row.tags,
-    summary: row.summary
+    sourceType: row.sourceType
   })
+  editFile.value = null
   dialogVisible.value = true
+}
+
+const handleEditFileChange = (file) => {
+  editFile.value = file.raw
 }
 
 const handleDelete = (row) => {
@@ -276,8 +300,16 @@ const handleSubmit = async () => {
   await formRef.value.validate(async (valid) => {
     if (valid) {
       if (form.id) {
-        await updateDocument(form)
-        ElMessage.success('更新成功')
+        if (editFile.value) {
+          const fd = new FormData()
+          fd.append('file', editFile.value)
+          if (form.category) fd.append('category', form.category)
+          await reuploadDocument(form.id, fd)
+          ElMessage.success('文件已重新上传，正在解析中...')
+        } else {
+          await updateDocument(form)
+          ElMessage.success('更新成功')
+        }
       } else {
         await createDocument(form)
         ElMessage.success('创建成功')
@@ -303,6 +335,10 @@ const handleUpload = async () => {
     formData.append('file', uploadFile.value)
     if (uploadCategory.value) {
       formData.append('category', uploadCategory.value)
+    }
+    const username = userStore.userInfo?.nickname || userStore.userInfo?.username || ''
+    if (username) {
+      formData.append('uploadedBy', username)
     }
     await uploadDocument(formData)
     ElMessage.success('文档上传成功，正在后台解析和向量化')
@@ -337,6 +373,34 @@ const handleVersions = async (row) => {
     const res = await getDocumentVersions(row.id)
     versionList.value = res.data || []
   } catch (e) { console.error(e) } finally { versionLoading.value = false }
+}
+
+const handlePreviewVersion = async (row) => {
+  try {
+    const res = await getVersionContent(versionDocId.value, row.version)
+    const data = res.data || {}
+    previewTitle.value = `${data.documentName || '文档'} (版本 ${row.version})`
+    previewContent.value = data.content || '(无内容)'
+    previewVisible.value = true
+  } catch (e) { console.error(e) }
+}
+
+const handleDownloadVersion = async (row) => {
+  try {
+    const res = await getVersionContent(versionDocId.value, row.version)
+    const data = res.data || {}
+    const content = data.content || ''
+    const fileName = data.documentName || row.documentName || 'document.txt'
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch (e) { console.error(e) }
 }
 
 const handleRollback = async (row) => {

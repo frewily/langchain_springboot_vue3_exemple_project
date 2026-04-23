@@ -11,7 +11,7 @@ public interface KbDocumentVersionMapper {
     @Select("SELECT * FROM kb_document_version WHERE document_id = #{documentId} ORDER BY version DESC")
     List<KbDocumentVersion> findByDocumentId(Long documentId);
 
-    @Select("SELECT * FROM kb_document_version WHERE document_id = #{documentId} AND version = #{version}")
+    @Select("SELECT * FROM kb_document_version WHERE document_id = #{documentId} AND version = #{version} ORDER BY id DESC LIMIT 1")
     KbDocumentVersion findByDocumentIdAndVersion(@Param("documentId") Long documentId, @Param("version") int version);
 
     @Insert("INSERT INTO kb_document_version (document_id, version, document_name, category, tags, summary, content_snapshot, created_by) " +

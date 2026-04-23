@@ -6,12 +6,18 @@ import com.admin.dto.PageResult;
 import com.admin.dto.Result;
 import com.admin.entity.KbChunk;
 import com.admin.entity.KbDocument;
+import com.admin.entity.KbDocumentVersion;
 import com.admin.service.KbDocumentService;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/kb/document")
@@ -63,6 +69,14 @@ public class KbDocumentController {
         return Result.success(documentService.uploadAndParse(file, category, uploadedBy));
     }
 
+    @OperLog(module = "知识库管理", description = "重新上传文档")
+    @PostMapping("/{id}/reupload")
+    public Result<KbDocument> reupload(@PathVariable Long id,
+                                        @RequestParam("file") MultipartFile file,
+                                        @RequestParam(value = "category", required = false) String category) {
+        return Result.success(documentService.reuploadAndParse(id, file, category));
+    }
+
     @GetMapping("/{id}/chunks")
     public Result<List<KbChunk>> getChunks(@PathVariable Long id) {
         return Result.success(documentService.getChunks(id));
@@ -76,8 +90,41 @@ public class KbDocumentController {
     }
 
     @GetMapping("/{id}/versions")
-    public Result<List<com.admin.entity.KbDocumentVersion>> versions(@PathVariable Long id) {
+    public Result<List<KbDocumentVersion>> versions(@PathVariable Long id) {
         return Result.success(documentService.getVersions(id));
+    }
+
+    @GetMapping("/{id}/versions/{version}/content")
+    public Result<Map<String, String>> versionContent(@PathVariable Long id, @PathVariable int version) {
+        KbDocumentVersion ver = documentService.getVersion(id, version);
+        return Result.success(Map.of(
+                "documentName", ver.getDocumentName() != null ? ver.getDocumentName() : "",
+                "content", ver.getContentSnapshot() != null ? ver.getContentSnapshot() : ""
+        ));
+    }
+
+    @GetMapping("/{id}/versions/{version}/download")
+    public void versionDownload(@PathVariable Long id, @PathVariable int version, HttpServletResponse response) throws IOException {
+        KbDocumentVersion ver = documentService.getVersion(id, version);
+        String fileName = ver.getDocumentName() != null ? ver.getDocumentName() : "document_v" + version + ".txt";
+        String content = ver.getContentSnapshot() != null ? ver.getContentSnapshot() : "";
+        response.setContentType("application/octet-stream");
+        response.setHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(fileName, StandardCharsets.UTF_8));
+        response.getOutputStream().write(content.getBytes(StandardCharsets.UTF_8));
+        response.getOutputStream().flush();
+    }
+
+    @GetMapping("/{id}/content")
+    public Result<Map<String, String>> currentContent(@PathVariable Long id) {
+        KbDocument doc = documentService.getById(id);
+        StringBuilder sb = new StringBuilder();
+        for (KbChunk chunk : documentService.getChunks(id)) {
+            sb.append(chunk.getChunkText()).append("\n");
+        }
+        return Result.success(Map.of(
+                "documentName", doc.getDocumentName() != null ? doc.getDocumentName() : "",
+                "content", sb.toString()
+        ));
     }
 
     @OperLog(module = "知识库管理", description = "回滚文档版本")

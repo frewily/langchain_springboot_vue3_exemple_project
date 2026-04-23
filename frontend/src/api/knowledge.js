@@ -83,3 +83,27 @@ export function uploadDocument(formData) {
     timeout: 120000
   })
 }
+
+export function reuploadDocument(id, formData) {
+  return request({
+    url: `/kb/document/${id}/reupload`,
+    method: 'post',
+    data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000
+  })
+}
+
+export function getVersionContent(id, version) {
+  return request({
+    url: `/kb/document/${id}/versions/${version}/content`,
+    method: 'get'
+  })
+}
+
+export function getDocumentContent(id) {
+  return request({
+    url: `/kb/document/${id}/content`,
+    method: 'get'
+  })
+}

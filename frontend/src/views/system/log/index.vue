@@ -26,7 +26,7 @@
 
       <!-- 日志表格 -->
       <el-table :data="tableData" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="module" label="模块" width="100" />
         <el-table-column prop="description" label="操作" width="120" />
         <el-table-column prop="requestMethod" label="方法" width="80">

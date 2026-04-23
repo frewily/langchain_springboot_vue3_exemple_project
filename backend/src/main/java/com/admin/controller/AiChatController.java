@@ -109,8 +109,32 @@ public class AiChatController {
                     }
                 }
 
+                if (isKnowledgeMiss(toolContext.toString())) {
+                    String answer = buildKnowledgeMissAnswer(question);
+                    agentCache.put(question, answer);
+                    history.add(UserMessage.from(question));
+                    history.add(dev.langchain4j.data.message.AiMessage.from(answer));
+                    chatMemoryStore.updateMessages(memoryKey, history);
+
+                    AiMessage aiMsg = new AiMessage();
+                    aiMsg.setConversationId(convId);
+                    aiMsg.setRole("ASSISTANT");
+                    aiMsg.setContent(answer);
+                    aiMsg.setResponseMs((int) (System.currentTimeMillis() - startTime));
+                    messageMapper.insert(aiMsg);
+
+                    try {
+                        emitter.send(SseEmitter.event().name("token").data(answer));
+                        emitter.send(SseEmitter.event().name("done").data("[DONE]"));
+                        emitter.complete();
+                    } catch (Exception ignored) {}
+                    return;
+                }
+
                 // Phase 2: 构建干净消息列表 → 真正流式生成
                 List<ChatMessage> streamMsgs = new ArrayList<>(history);
+                streamMsgs.add(dev.langchain4j.data.message.SystemMessage.from(
+                        "你是「AI 知识工单平台」的智能助手。对于纯寒暄、帮助说明类问题，可以正常简短回答；对于制度、流程、规则、知识问答类问题，必须优先依据知识库和工具结果作答。若未检索到相关依据，请明确说明当前知识库暂无相关内容，不要编造公司内部制度、流程、规则、数据或办理方案。"));
                 if (toolContext.length() > 0) {
                     streamMsgs.add(dev.langchain4j.data.message.SystemMessage.from(
                             "以下是通过工具查询获得的参考信息，请据此回答用户问题：\n" + toolContext));
@@ -179,5 +203,19 @@ public class AiChatController {
         String feedback = body.get("feedback");
         aiChatService.updateFeedback(id, feedback);
         return Result.success();
+    }
+
+    private boolean isKnowledgeMiss(String toolContext) {
+        return toolContext.contains("知识库中未找到与[")
+                || toolContext.contains("中未找到与[")
+                || toolContext.contains("未找到文档ID:");
+    }
+
+    private String buildKnowledgeMissAnswer(String question) {
+        return "当前知识库中未检索到与“" + question + "”直接相关的内容，无法基于现有资料给出准确答复。\n\n"
+                + "建议：\n"
+                + "1. 补充相关知识库文档后再提问\n"
+                + "2. 改问与当前系统内制度、流程、FAQ 更相关的问题\n"
+                + "3. 如果你愿意，我可以先帮你整理这个问题需要哪些资料";
     }
 }
