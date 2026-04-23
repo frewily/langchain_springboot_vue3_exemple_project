@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # ============ MySQL ============
+  mysql:
+    image: mysql:8.0
+    container_name: gongdan-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/src/main/resources/sql/reg_zhishiku.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - gongdan-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============ Backend (Spring Boot) ============
+  backend:
+    build: ./backend
+    container_name: gongdan-backend
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      AI_BASE_URL: ${AI_BASE_URL}
+      AI_API_KEY: ${AI_API_KEY}
+      AI_MODEL_NAME: ${AI_MODEL_NAME}
+    volumes:
+      - uploads_data:/app/uploads
+    networks:
+      - gongdan-net
+
+  # ============ Frontend (Vue3 + Nginx) ============
+  frontend:
+    build: ./frontend
+    container_name: gongdan-frontend
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+    networks:
+      - gongdan-net
+
+volumes:
+  mysql_data:
+  uploads_data:
+
+networks:
+  gongdan-net:
+    driver: bridge
