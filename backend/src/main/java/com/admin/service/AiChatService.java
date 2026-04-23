@@ -68,22 +68,39 @@ public class AiChatService {
     }
 
     @PostConstruct
+    public void indexAllChunksAsync() {
+        new Thread(() -> {
+            try {
+                log.info("开始异步构建知识库向量索引...");
+                indexAllChunks();
+            } catch (Exception e) {
+                log.error("异步构建向量索引失败: {}", e.getMessage());
+            }
+        }, "kb-index-thread").start();
+    }
+
     public void indexAllChunks() {
         var docs = documentMapper.findAllEnabled();
         int total = 0;
+        int failed = 0;
         for (var doc : docs) {
             var chunks = chunkMapper.findByDocumentId(doc.getId());
             for (var chunk : chunks) {
-                dev.langchain4j.data.document.Metadata metadata = new dev.langchain4j.data.document.Metadata();
-                metadata.put("documentId", doc.getId().toString());
-                metadata.put("documentName", doc.getDocumentName());
-                TextSegment segment = TextSegment.from(chunk.getChunkText(), metadata);
-                Embedding embedding = embeddingModel.embed(segment).content();
-                embeddingStore.add(embedding, segment);
-                total++;
+                try {
+                    dev.langchain4j.data.document.Metadata metadata = new dev.langchain4j.data.document.Metadata();
+                    metadata.put("documentId", doc.getId().toString());
+                    metadata.put("documentName", doc.getDocumentName());
+                    TextSegment segment = TextSegment.from(chunk.getChunkText(), metadata);
+                    Embedding embedding = embeddingModel.embed(segment).content();
+                    embeddingStore.add(embedding, segment);
+                    total++;
+                } catch (Exception e) {
+                    failed++;
+                    log.warn("切片向量化失败 [doc={}, chunk={}]: {}", doc.getDocumentName(), chunk.getChunkIndex(), e.getMessage());
+                }
             }
         }
-        log.info("已索引 {} 个知识库切片到内存向量库", total);
+        log.info("知识库向量索引完成: 成功={}, 失败={}", total, failed);
     }
 
     public void reindexDocument(Long documentId) {
