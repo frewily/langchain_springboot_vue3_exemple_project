@@ -78,6 +78,8 @@ public class KbDocumentService {
         doc.setParseStatus("PROCESSING");
         doc.setEmbeddingStatus("PENDING");
         doc.setChunkCount(0);
+        doc.setEnabled(true);
+        doc.setVersion(1);
         documentMapper.insert(doc);
 
         parseAndIndex(doc.getId(), file);
