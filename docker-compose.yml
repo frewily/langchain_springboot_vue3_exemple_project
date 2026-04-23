@@ -55,7 +55,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "80:80"
+      - "3313:80"
     networks:
       - gongdan-net
 

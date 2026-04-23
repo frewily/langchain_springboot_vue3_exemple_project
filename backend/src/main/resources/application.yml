@@ -6,9 +6,9 @@ spring:
     name: admin-system
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${env.DB_HOST}:${env.DB_PORT}/${env.DB_NAME}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: ${env.DB_USERNAME}
-    password: ${env.DB_PASSWORD}
+    url: jdbc:mysql://${env.DB_HOST:${DB_HOST:localhost}}:${env.DB_PORT:${DB_PORT:3306}}/${env.DB_NAME:${DB_NAME:reg_zhishiku}}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${env.DB_USERNAME:${DB_USERNAME:root}}
+    password: ${env.DB_PASSWORD:${DB_PASSWORD:}}
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
@@ -18,7 +18,7 @@ mybatis:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 jwt:
-  secret: ${env.JWT_SECRET}
+  secret: ${env.JWT_SECRET:${JWT_SECRET:}}
   expiration: 86400000
 
 spring.servlet.multipart:
@@ -34,9 +34,9 @@ file:
 
 ai:
   model:
-    base-url: ${env.AI_BASE_URL}
-    api-key: ${env.AI_API_KEY}
-    model-name: ${env.AI_MODEL_NAME}
+    base-url: ${env.AI_BASE_URL:${AI_BASE_URL:}}
+    api-key: ${env.AI_API_KEY:${AI_API_KEY:}}
+    model-name: ${env.AI_MODEL_NAME:${AI_MODEL_NAME:deepseek-v3.2}}
     temperature: 0.7
     max-tokens: 2048
 
