@@ -60,7 +60,8 @@ public class TicketController {
         if (ticket == null) {
             return Result.error("工单不存在");
         }
-        ticketService.generateAiAssist(ticket.getId(), ticket.getTitle(), ticket.getContent());
+        java.util.concurrent.CompletableFuture.runAsync(() ->
+                ticketService.generateAiAssist(ticket.getId(), ticket.getTitle(), ticket.getContent()));
         return Result.success("AI 辅助正在后台重新生成，请稍后刷新查看");
     }
 }

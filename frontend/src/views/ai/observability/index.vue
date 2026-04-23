@@ -28,7 +28,7 @@
             <el-table-column prop="conversationId" label="会话ID" width="80" align="center" />
             <el-table-column prop="stepName" label="步骤" width="110">
               <template #default="{ row }">
-                <el-tag :type="stepTagType(row.stepName)" size="small">{{ row.stepName }}</el-tag>
+                <el-tag :type="stepTagType(row.stepName)" size="small">{{ stepLabel(row.stepName) }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="modelKey" label="模型" width="110" />
@@ -61,7 +61,7 @@
           <el-table :data="stepStats" v-loading="statsLoading" stripe>
             <el-table-column prop="stepName" label="步骤" width="150">
               <template #default="{ row }">
-                <el-tag :type="stepTagType(row.stepName)" size="small">{{ row.stepName }}</el-tag>
+                <el-tag :type="stepTagType(row.stepName)" size="small">{{ stepLabel(row.stepName) }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="cnt" label="调用次数" width="120" align="center" />
@@ -113,6 +113,8 @@ const stepStats = ref([])
 const evalLoading = ref(false)
 const evalCards = ref([])
 
+const stepLabelMap = { EMBEDDING: '向量化', RETRIEVAL: '检索', LLM_CALL: '模型调用', FILTER: '过滤' }
+const stepLabel = (name) => stepLabelMap[name] || name
 const stepTagType = (name) => {
   const map = { EMBEDDING: '', RETRIEVAL: 'warning', LLM_CALL: 'success', FILTER: 'info' }
   return map[name] || ''

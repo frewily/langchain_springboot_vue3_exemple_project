@@ -81,7 +81,7 @@ public class AiModelConfig {
                     .baseUrl(actualBaseUrl)
                     .apiKey(actualApiKey)
                     .modelName(embeddingModelName)
-                    .timeout(Duration.ofSeconds(60))
+                    .timeout(Duration.ofSeconds(120))
                     .build();
         }
         log.info("使用本地 Embedding 模型: AllMiniLmL6V2");

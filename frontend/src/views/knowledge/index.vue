@@ -38,7 +38,9 @@
         <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="documentName" label="文档名称" min-width="180" show-overflow-tooltip />
         <el-table-column prop="category" label="分类" width="120" />
-        <el-table-column prop="sourceType" label="来源" width="100" />
+        <el-table-column prop="sourceType" label="来源" width="100">
+          <template #default="{ row }">{{ sourceLabel(row.sourceType) }}</template>
+        </el-table-column>
         <el-table-column prop="parseStatus" label="解析状态" width="110">
           <template #default="{ row }">
             <el-tag :type="statusTagType(row.parseStatus)" size="small">{{ statusLabel(row.parseStatus) }}</el-tag>
@@ -227,6 +229,11 @@ const statusTagType = (status) => {
 const statusLabel = (status) => {
   const map = { PENDING: '待处理', PROCESSING: '处理中', COMPLETED: '已完成', FAILED: '失败' }
   return map[status] || status
+}
+
+const sourceLabel = (type) => {
+  const map = { MANUAL: '手动上传', IMPORT: '系统导入', CRAWL: '爬虫采集' }
+  return map[type] || type
 }
 
 const fetchData = async () => {

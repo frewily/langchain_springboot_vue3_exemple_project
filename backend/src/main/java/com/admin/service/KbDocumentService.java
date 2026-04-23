@@ -13,6 +13,7 @@ import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -93,6 +94,7 @@ public class KbDocumentService {
             throw new BusinessException("文档不存在");
         }
         createVersionSnapshot(existing);
+        removeDocumentVectors(id);
         chunkMapper.deleteByDocumentId(id);
         existing.setDocumentName(file.getOriginalFilename());
         if (category != null) existing.setCategory(category);
@@ -129,9 +131,13 @@ public class KbDocumentService {
             updateStatus(documentId, "COMPLETED", "PROCESSING", chunks.size());
 
             int vectorized = 0;
+            KbDocument parsedDoc = documentMapper.findById(documentId);
             for (KbChunk chunk : chunkMapper.findByDocumentId(documentId)) {
                 try {
-                    TextSegment segment = TextSegment.from(chunk.getChunkText());
+                    dev.langchain4j.data.document.Metadata metadata = new dev.langchain4j.data.document.Metadata();
+                    metadata.put("documentId", documentId.toString());
+                    metadata.put("documentName", parsedDoc != null ? parsedDoc.getDocumentName() : "未知");
+                    TextSegment segment = TextSegment.from(chunk.getChunkText(), metadata);
                     Embedding embedding = embeddingModel.embed(segment).content();
                     embeddingStore.add(embedding, segment);
                     vectorized++;
@@ -216,6 +222,7 @@ public class KbDocumentService {
         if (doc == null) {
             throw new BusinessException("文档不存在");
         }
+        removeDocumentVectors(id);
         versionMapper.deleteByDocumentId(id);
         chunkMapper.deleteByDocumentId(id);
         documentMapper.deleteById(id);
@@ -227,6 +234,41 @@ public class KbDocumentService {
 
     public void toggleEnabled(Long id, boolean enabled) {
         documentMapper.updateEnabled(id, enabled);
+        if (enabled) {
+            indexDocumentVectors(id);
+        } else {
+            removeDocumentVectors(id);
+        }
+    }
+
+    private void removeDocumentVectors(Long documentId) {
+        try {
+            embeddingStore.removeAll(MetadataFilterBuilder.metadataKey("documentId").isEqualTo(documentId.toString()));
+            log.info("已移除文档 {} 的向量索引", documentId);
+        } catch (Exception e) {
+            log.warn("移除文档 {} 向量索引失败: {}", documentId, e.getMessage());
+        }
+    }
+
+    private void indexDocumentVectors(Long documentId) {
+        KbDocument doc = documentMapper.findById(documentId);
+        if (doc == null) return;
+        var chunks = chunkMapper.findByDocumentId(documentId);
+        int count = 0;
+        for (var chunk : chunks) {
+            try {
+                dev.langchain4j.data.document.Metadata metadata = new dev.langchain4j.data.document.Metadata();
+                metadata.put("documentId", doc.getId().toString());
+                metadata.put("documentName", doc.getDocumentName());
+                TextSegment segment = TextSegment.from(chunk.getChunkText(), metadata);
+                Embedding embedding = embeddingModel.embed(segment).content();
+                embeddingStore.add(embedding, segment);
+                count++;
+            } catch (Exception e) {
+                log.warn("文档 {} 切片 {} 向量化失败: {}", documentId, chunk.getChunkIndex(), e.getMessage());
+            }
+        }
+        log.info("已为文档 {} 补建向量索引 ({} 个切片)", documentId, count);
     }
 
     public List<KbDocumentVersion> getVersions(Long documentId) {

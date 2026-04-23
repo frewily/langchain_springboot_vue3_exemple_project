@@ -99,7 +99,7 @@ public class AiToolService {
         EmbeddingSearchRequest searchRequest = EmbeddingSearchRequest.builder()
                 .queryEmbedding(queryEmbedding)
                 .maxResults(5)
-                .minScore(0.5)
+                .minScore(0.3)
                 .build();
         EmbeddingSearchResult<TextSegment> result = embeddingStore.search(searchRequest);
         List<EmbeddingMatch<TextSegment>> matches = result.matches();
@@ -121,7 +121,7 @@ public class AiToolService {
         EmbeddingSearchRequest searchRequest = EmbeddingSearchRequest.builder()
                 .queryEmbedding(queryEmbedding)
                 .maxResults(5)
-                .minScore(0.4)
+                .minScore(0.3)
                 .filter(MetadataFilterBuilder.metadataKey("documentId").isEqualTo(documentId.toString()))
                 .build();
         EmbeddingSearchResult<TextSegment> result = embeddingStore.search(searchRequest);

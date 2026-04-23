@@ -10,7 +10,11 @@
 
       <el-table :data="tableData" v-loading="loading" stripe>
         <el-table-column prop="word" label="敏感词" width="160" />
-        <el-table-column prop="category" label="分类" width="120" />
+        <el-table-column prop="category" label="分类" width="120">
+          <template #default="{ row }">
+            {{ categoryLabel(row.category) }}
+          </template>
+        </el-table-column>
         <el-table-column prop="replacement" label="替换文本" width="120" />
         <el-table-column prop="enabled" label="状态" width="80" align="center">
           <template #default="{ row }">
@@ -73,6 +77,9 @@ const formRef = ref()
 
 const defaultForm = () => ({ id: null, word: '', category: 'DEFAULT', replacement: '***', enabled: true })
 const form = ref(defaultForm())
+
+const categoryLabelMap = { VIOLENCE: '暴力', GAMBLING: '赌博', PORN: '色情', DRUG: '毒品', WEAPON: '武器', HARM: '自残', FRAUD: '欺诈', DEFAULT: '默认' }
+const categoryLabel = (val) => categoryLabelMap[val] || val
 
 const rules = { word: [{ required: true, message: '请输入敏感词', trigger: 'blur' }] }
 

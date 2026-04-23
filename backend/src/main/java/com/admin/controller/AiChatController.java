@@ -42,6 +42,7 @@ public class AiChatController {
     private final StreamingChatLanguageModel streamingChatLanguageModel;
     private final AiToolService aiToolService;
     private final PersistentChatMemoryStore chatMemoryStore;
+    private final com.admin.service.SensitiveWordService sensitiveWordService;
 
     private final Cache<String, String> agentCache = Caffeine.newBuilder()
             .maximumSize(500)
@@ -58,7 +59,7 @@ public class AiChatController {
     public SseEmitter agentChatStream(@RequestBody AiChatRequest request) {
         SseEmitter emitter = new SseEmitter(120_000L);
         Long convId = request.getConversationId();
-        String question = request.getQuestion();
+        String question = sensitiveWordService.filter(request.getQuestion());
 
         AiMessage userMsg = new AiMessage();
         userMsg.setConversationId(convId);
@@ -123,6 +124,11 @@ public class AiChatController {
                     }
                 }
 
+                // 从 toolContext 提取检索统计和引用内容
+                int retrievalHitCount = extractHitCount(toolContext.toString());
+                double retrievalScore = extractTopScore(toolContext.toString());
+                String referenceContent = extractKnowledgeReferences(toolContext.toString());
+
                 // 最终判断：兜底检索后仍未命中，返回固定答复
                 if (isKnowledgeMiss(toolContext.toString())) {
                     String answer = buildKnowledgeMissAnswer(question);
@@ -136,6 +142,8 @@ public class AiChatController {
                     aiMsg.setRole("ASSISTANT");
                     aiMsg.setContent(answer);
                     aiMsg.setResponseMs((int) (System.currentTimeMillis() - startTime));
+                    aiMsg.setRetrievalHitCount(0);
+                    aiMsg.setRetrievalScore(0.0);
                     messageMapper.insert(aiMsg);
 
                     try {
@@ -169,7 +177,7 @@ public class AiChatController {
                     @Override
                     public void onComplete(Response<dev.langchain4j.data.message.AiMessage> response) {
                         int elapsed = (int)(System.currentTimeMillis() - startTime);
-                        String answer = fullAnswer.toString();
+                        String answer = sensitiveWordService.filter(fullAnswer.toString());
                         agentCache.put(question, answer);
                         // 只保存干净的 USER + ASSISTANT 到记忆
                         history.add(UserMessage.from(question));
@@ -181,6 +189,11 @@ public class AiChatController {
                         aiMsg.setRole("ASSISTANT");
                         aiMsg.setContent(answer);
                         aiMsg.setResponseMs(elapsed);
+                        aiMsg.setRetrievalHitCount(retrievalHitCount);
+                        aiMsg.setRetrievalScore(retrievalScore);
+                        if (referenceContent != null && !referenceContent.isEmpty()) {
+                            aiMsg.setReferenceContent(referenceContent);
+                        }
                         messageMapper.insert(aiMsg);
                         try { emitter.send(SseEmitter.event().name("done").data("[DONE]")); emitter.complete(); } catch (Exception ignored) {}
                         latch.countDown();
@@ -225,6 +238,60 @@ public class AiChatController {
         return toolContext.contains("知识库中未找到与[")
                 || toolContext.contains("中未找到与[")
                 || toolContext.contains("未找到文档ID:");
+    }
+
+    private int extractHitCount(String toolContext) {
+        if (toolContext == null || toolContext.isBlank()) return 0;
+        int count = 0;
+        int idx = 0;
+        while ((idx = toolContext.indexOf("相关度:", idx)) != -1) {
+            count++;
+            idx += 4;
+        }
+        return count;
+    }
+
+    private double extractTopScore(String toolContext) {
+        if (toolContext == null || toolContext.isBlank()) return 0;
+        double maxScore = 0;
+        int idx = 0;
+        while ((idx = toolContext.indexOf("相关度:", idx)) != -1) {
+            idx += 4;
+            int end = toolContext.indexOf("]", idx);
+            if (end > idx) {
+                try {
+                    double score = Double.parseDouble(toolContext.substring(idx, end).trim());
+                    if (score > maxScore) maxScore = score;
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        return maxScore;
+    }
+
+    private String extractKnowledgeReferences(String toolContext) {
+        if (toolContext == null || toolContext.isBlank()) return null;
+        StringBuilder refs = new StringBuilder();
+        // 匹配 [来源:xxx | 相关度:xxx] 开头的段落
+        String[] lines = toolContext.split("\n");
+        String currentSource = null;
+        StringBuilder currentContent = new StringBuilder();
+        for (String line : lines) {
+            if (line.contains("[来源:") && line.contains("相关度:")) {
+                if (currentSource != null && currentContent.length() > 0) {
+                    if (refs.length() > 0) refs.append("\n===\n");
+                    refs.append(currentSource).append("\n").append(currentContent.toString().trim());
+                }
+                currentSource = line.trim();
+                currentContent = new StringBuilder();
+            } else if (currentSource != null && !line.equals("---") && !line.startsWith("[searchKnowledge")) {
+                currentContent.append(line).append("\n");
+            }
+        }
+        if (currentSource != null && currentContent.length() > 0) {
+            if (refs.length() > 0) refs.append("\n===\n");
+            refs.append(currentSource).append("\n").append(currentContent.toString().trim());
+        }
+        return refs.length() > 0 ? refs.toString() : null;
     }
 
     private String buildKnowledgeMissAnswer(String question) {

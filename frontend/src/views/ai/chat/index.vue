@@ -85,9 +85,16 @@
                     @click="handleFeedback(msg, 'DISLIKE')"
                   >👎</button>
                 </div>
-                <div v-if="msg.referenceContent" class="message-ref">
-                  <div class="ref-label">📚 知识库引用</div>
-                  <div class="ref-text">{{ msg.referenceContent }}</div>
+                <div v-if="msg.referenceContent" class="source-refs">
+                  <span class="source-refs-label">📚 信息源：</span>
+                  <el-tag
+                    v-for="(src, idx) in parseSources(msg.referenceContent)"
+                    :key="idx"
+                    class="source-tag"
+                    size="small"
+                    effect="plain"
+                    @click="openSourceDrawer(src)"
+                  >{{ src.docName }}</el-tag>
                 </div>
               </div>
             </div>
@@ -114,18 +121,15 @@
               @click="handleSend"
             >{{ sending ? '生成中' : '发送' }}</el-button>
           </div>
-          <div class="input-tip">
-            <el-select v-model="selectedModelKey" placeholder="默认模型" size="small" style="width: 140px; margin-right: 8px;" clearable>
-              <el-option v-for="m in modelList" :key="m.modelKey" :label="m.modelName" :value="m.modelKey" />
-            </el-select>
-            <el-select v-model="selectedDocumentId" placeholder="全库检索" size="small" style="width: 160px; margin-right: 8px;" clearable>
-              <el-option v-for="d in documentList" :key="d.id" :label="d.documentName" :value="d.id" />
-            </el-select>
+          <!-- <div class="input-tip">
             <span>RAG检索 + 工具调用 + 持久记忆</span>
-          </div>
+          </div> -->
         </div>
       </div>
     </div>
+    <el-drawer v-model="sourceDrawerVisible" :title="sourceDrawerTitle" direction="rtl" size="40%">
+      <div class="source-drawer-content">{{ sourceDrawerContent }}</div>
+    </el-drawer>
   </div>
 </template>
 
@@ -133,11 +137,10 @@
 import { ref, nextTick, onMounted } from 'vue'
 import { Plus, Delete, Promotion } from '@element-plus/icons-vue'
 import { getConversationList, createConversation, deleteConversation, getMessages } from '@/api/conversation'
+import { getDocumentList, getDocumentContent } from '@/api/knowledge'
 import { useUserStore } from '@/stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { marked } from 'marked'
-import { getEnabledModels } from '@/api/modelConfig'
-import { getDocumentList } from '@/api/knowledge'
 import router from '@/router'
 
 marked.setOptions({ breaks: true, gfm: true })
@@ -156,10 +159,51 @@ const messageAreaRef = ref()
 const sending = ref(false)
 const thinking = ref(false)
 const streamingMsgId = ref(null)
-const modelList = ref([])
-const selectedModelKey = ref('')
-const documentList = ref([])
-const selectedDocumentId = ref(null)
+const sourceDrawerVisible = ref(false)
+const sourceDrawerTitle = ref('')
+const sourceDrawerContent = ref('')
+
+const parseSources = (refContent) => {
+  if (!refContent) return []
+  const all = refContent.split('\n===\n').map(block => {
+    const lines = block.trim().split('\n')
+    const header = lines[0] || ''
+    const docMatch = header.match(/\[来源:(.+?)\s*\|/)
+    return {
+      docName: docMatch ? docMatch[1].trim() : '未知来源',
+      content: lines.slice(1).join('\n').trim()
+    }
+  }).filter(s => s.content)
+  // 按文档名去重，同名文档内容合并
+  const map = new Map()
+  all.forEach(s => {
+    if (map.has(s.docName)) {
+      map.get(s.docName).content += '\n\n---\n\n' + s.content
+    } else {
+      map.set(s.docName, { ...s })
+    }
+  })
+  return Array.from(map.values())
+}
+
+const openSourceDrawer = async (src) => {
+  sourceDrawerTitle.value = src.docName
+  sourceDrawerContent.value = '加载中...'
+  sourceDrawerVisible.value = true
+  try {
+    const listRes = await getDocumentList()
+    const docs = listRes.data || []
+    const doc = docs.find(d => d.documentName === src.docName)
+    if (doc) {
+      const contentRes = await getDocumentContent(doc.id)
+      sourceDrawerContent.value = contentRes.data?.content || '文档内容为空'
+    } else {
+      sourceDrawerContent.value = '未找到该文档'
+    }
+  } catch (e) {
+    sourceDrawerContent.value = '加载失败: ' + (e.message || '未知错误')
+  }
+}
 
 const fetchConversations = async () => {
   try {
@@ -324,6 +368,11 @@ const handleSend = async () => {
     sending.value = false
     thinking.value = false
     streamingMsgId.value = null
+    // 重新加载消息列表，用真实数据库ID替换临时ID（确保点赞等操作能正确关联）
+    try {
+      const res = await getMessages(currentConversation.value.id)
+      messageList.value = res.data || []
+    } catch (ignored) {}
   }
 
   await nextTick()
@@ -354,24 +403,9 @@ const scrollToBottom = () => {
   }
 }
 
-const fetchModels = async () => {
-  try {
-    const res = await getEnabledModels()
-    modelList.value = res.data || []
-  } catch (e) { console.error(e) }
-}
-
-const fetchDocuments = async () => {
-  try {
-    const res = await getDocumentList()
-    documentList.value = (res.data || []).filter(d => d.enabled)
-  } catch (e) { console.error(e) }
-}
 
 onMounted(() => {
   fetchConversations()
-  fetchModels()
-  fetchDocuments()
 })
 </script>
 
@@ -680,6 +714,38 @@ onMounted(() => {
       }
     }
   }
+}
+
+.source-refs {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  .source-refs-label {
+    font-size: 12px;
+    color: #909399;
+  }
+
+  .source-tag {
+    cursor: pointer;
+    transition: all 0.2s;
+    &:hover {
+      color: #409eff;
+      border-color: #409eff;
+      background: #ecf5ff;
+    }
+  }
+}
+
+.source-drawer-content {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #303133;
+  padding: 0 4px;
 }
 
 .thinking-bubble {
