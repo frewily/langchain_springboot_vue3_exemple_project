@@ -27,7 +27,7 @@
 | **数据库** | MySQL | 业务数据持久化 |
 | **AI 框架** | LangChain4j 0.35.0 | Agent、Tool、Memory |
 | **LLM** | OpenAI 兼容 API | 支持多模型动态切换 |
-| **向量化** | AllMiniLmL6V2 (ONNX) | 本地 Embedding，零延迟 |
+| **向量化** | AllMiniLmL6V2 (ONNX) / 远程 API | 支持本地模型与远程中文 Embedding 模型切换 |
 | **向量库** | InMemoryEmbeddingStore | 内存向量检索 |
 | **缓存** | Caffeine | 热点问题缓存，30分钟过期 |
 | **认证** | JWT | 无状态 Token 认证 |
@@ -138,7 +138,15 @@ JWT_SECRET=your_jwt_secret_base64
 AI_BASE_URL=https://api.openai.com/v1
 AI_API_KEY=your_api_key
 AI_MODEL_NAME=gpt-4o
+
+# Embedding 模型配置（local=本地ONNX模型, api=远程API模型）
+EMBEDDING_TYPE=local
+EMBEDDING_BASE_URL=
+EMBEDDING_API_KEY=
+EMBEDDING_MODEL_NAME=text-embedding-v1
 ```
+
+> **说明**：`EMBEDDING_TYPE=api` 时，若 `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` 留空，会自动复用 `AI_BASE_URL` / `AI_API_KEY`。
 
 ### 3. 启动后端
 
@@ -168,7 +176,7 @@ npm run dev
 
 ## 架构设计
 
-### Agent 两阶段流式架构
+### Agent 三阶段流式架构
 
 ```
 用户提问
@@ -180,21 +188,35 @@ Phase 1: 同步工具调用循环 (ChatLanguageModel)
   │  └─ 最多循环 3 轮
   │
   ▼
+Phase 1.5: 强制知识库兜底检索
+  │  ├─ 若 LLM 未调用知识库工具或调用后未命中
+  │  ├─ 强制执行一次 searchKnowledge 确保知识库被检索
+  │  └─ 命中则补充到 toolContext，未命中则返回固定答复
+  │
+  ▼
 Phase 2: 流式生成 (StreamingChatLanguageModel + SSE)
   │  ├─ 构建消息: history + SystemMessage(toolContext) + UserMessage
   │  ├─ 逐 token 通过 SSE 推送到前端
   │  └─ 完成后保存 USER + ASSISTANT 到持久化记忆
   │
   ▼
-前端实时渲染 Markdown
+前端实时渲染 Markdown（含思考中动效）
 ```
+
+### 知识库未命中 Guardrail
+
+当知识库中无法检索到与用户问题相关的内容时，系统会：
+
+1. **拦截 LLM 自由发挥** — 不生成基于模型自身知识的回答，避免编造公司内部制度、流程、数据
+2. **返回固定引导答复** — 明确告知用户知识库未命中，并提供下一步建议
+3. **覆盖所有链路** — Agent 流式、普通聊天、Service 层流式三条链路均生效
 
 ### 知识库 RAG 流程
 
 ```
-文档上传 → 文本切片(500字/片, 50字重叠) → ONNX Embedding → InMemory 向量库
-                                                                    │
-用户提问 → Embedding → 向量相似度检索(Top3, minScore=0.5) → Prompt 注入 → LLM 生成
+文档上传 → 文本切片(500字/片, 50字重叠) → Embedding(本地ONNX或远程API) → InMemory 向量库
+                                                                              │
+用户提问 → Embedding → 向量相似度检索(Top5, minScore=0.5) → Guardrail判断 → Prompt 注入 → LLM 生成
 ```
 
 ## API 接口
@@ -211,11 +233,39 @@ Phase 2: 流式生成 (StreamingChatLanguageModel + SSE)
 | 工单 | POST | `/api/ticket/{id}/ai-assist` | AI 辅助处理 |
 | 认证 | POST | `/api/auth/login` | 登录 |
 
+## Docker 部署
+
+```bash
+# 1. 复制环境变量配置
+cp backend/.env.example backend/.env
+# 编辑 backend/.env，填入实际值
+
+# 2. 一键构建并启动
+docker compose up -d --build
+
+# 3. 查看后端日志
+docker compose logs -f backend
+
+# 4. 前端访问
+# http://your-server-ip:3313
+```
+
 ## 配置说明
 
 所有敏感配置通过 `.env` 文件管理，由 `spring-dotenv` 自动加载。`application.yml` 中使用 `${env.VAR}` 引用。
 
 `.env` 文件已被 `.gitignore` 排除，不会提交到仓库。新环境部署时复制 `.env.example` 并填入实际值即可。
+
+### Embedding 模型切换
+
+| 环境变量 | 说明 | 默认值 |
+|---------|------|--------|
+| `EMBEDDING_TYPE` | `local` 本地ONNX模型 / `api` 远程API模型 | `local` |
+| `EMBEDDING_BASE_URL` | 远程 Embedding API 地址（留空复用 `AI_BASE_URL`） | 空 |
+| `EMBEDDING_API_KEY` | 远程 Embedding API Key（留空复用 `AI_API_KEY`） | 空 |
+| `EMBEDDING_MODEL_NAME` | 远程模型名称 | `text-embedding-v1` |
+
+启动日志会打印当前使用的 Embedding 模型类型，便于确认配置是否生效。
 
 ## License
 
