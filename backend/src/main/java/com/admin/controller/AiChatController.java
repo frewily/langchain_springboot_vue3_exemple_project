@@ -109,6 +109,21 @@ public class AiChatController {
                     }
                 }
 
+                // Phase 1.5: 如果LLM没调知识库工具或调了但未命中，强制做一次兜底检索
+                if (isKnowledgeMiss(toolContext.toString())) {
+                    log.info("[Agent] 工具未命中或未调用，执行强制知识库兜底检索: {}", question);
+                    try {
+                        String fallbackResult = aiToolService.searchKnowledge(question);
+                        if (!fallbackResult.contains("知识库中未找到与[")) {
+                            toolContext.append("[searchKnowledge-fallback]: ").append(fallbackResult).append("\n");
+                            log.info("[Agent] 兜底检索命中知识库");
+                        }
+                    } catch (Exception e) {
+                        log.warn("[Agent] 兜底检索异常: {}", e.getMessage());
+                    }
+                }
+
+                // 最终判断：兜底检索后仍未命中，返回固定答复
                 if (isKnowledgeMiss(toolContext.toString())) {
                     String answer = buildKnowledgeMissAnswer(question);
                     agentCache.put(question, answer);
@@ -206,6 +221,7 @@ public class AiChatController {
     }
 
     private boolean isKnowledgeMiss(String toolContext) {
+        if (toolContext == null || toolContext.isBlank()) return true;
         return toolContext.contains("知识库中未找到与[")
                 || toolContext.contains("中未找到与[")
                 || toolContext.contains("未找到文档ID:");
